@@ -441,11 +441,11 @@ struct IPADetailsView: View {
                     .foregroundColor(details.isEncrypted ? .orange : .green)
                 Text(details.isEncrypted ? "detail_encrypted".localized : "detail_plain".localized)
                     .font(.app(size: 13, weight: .medium))
-                Spacer()
                 Text("\(details.encryptedCount)/\(details.binaryCount)")
                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
                     .foregroundColor(themeManager.textSecondary)
             }
+            .frame(maxWidth: .infinity, alignment: .center)
             .listRowBackground(Color.clear)
             if details.hasSCInfo {
                 infoRow("detail_scinfo".localized, "SC_Info ✓")
