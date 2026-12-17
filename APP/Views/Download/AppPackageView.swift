@@ -34,7 +34,7 @@ struct AppPackageView: View {
     private var filteredDecrypted: [DecryptedFileItem] {
         decryptedFiles.filter { item in
             guard !searchText.isEmpty else { return true }
-            return [item.displayName, item.name, item.artifact?.bundleID ?? ""]
+            return [item.displayName, item.name, item.artifact?.bundleIdentifier ?? ""]
                 .contains { $0.localizedCaseInsensitiveContains(searchText) }
         }
     }
@@ -227,7 +227,7 @@ struct AppPackageView: View {
                 .foregroundStyle(.tertiary)
         }
         .padding(14)
-        .background(themeManager.cardBackgroundColor, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contextMenu {
             Button("解密 IPA", systemImage: "lock.open") { decrypt(url) }
