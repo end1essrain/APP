@@ -1,6 +1,12 @@
 import SwiftUI
 import UIKit
 
+private struct PackageDetailSelection: Identifiable {
+    let id = UUID()
+    let url: URL
+    let name: String
+}
+
 /// Unified package library: all source IPAs live under Original IPA, while
 /// decrypted artifacts are shown separately. The dedicated Decrypt tab is
 /// intentionally not part of this screen.
@@ -17,6 +23,8 @@ struct AppPackageView: View {
     @State private var shareItem: ShareFile?
     @State private var recheckMessage: String?
     @State private var pendingDeleteURL: URL?
+    @State private var pendingDeleteDecrypted: DecryptedFileItem?
+    @State private var selectedDetail: PackageDetailSelection?
 
     private var documentsURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -96,7 +104,7 @@ struct AppPackageView: View {
             DocumentPicker(types: [.item], allowsMultipleSelection: true) { urls in
                 showImporter = false
                 Task {
-                    let failures = await decryptStore.importIPAs(from: urls)
+                    let failures = await decryptStore.importIPAs(from: urls, autoStart: false)
                     if !failures.isEmpty { importFailures = failures }
                     await refreshFiles()
                 }
@@ -104,6 +112,10 @@ struct AppPackageView: View {
         }
         .sheet(item: $shareItem) { item in
             ActivityView(items: [item.url])
+        }
+        .sheet(item: $selectedDetail) { detail in
+            IPADetailsView(ipaURL: detail.url, appName: detail.name)
+                .environment(themeManager)
         }
         .alert("导入结果", isPresented: Binding(
             get: { !importFailures.isEmpty },
@@ -120,6 +132,27 @@ struct AppPackageView: View {
             Button("好", role: .cancel) { recheckMessage = nil }
         } message: {
             Text(recheckMessage ?? "")
+        }
+        .confirmationDialog(
+            "删除已解密 IPA？",
+            isPresented: Binding(
+                get: { pendingDeleteDecrypted != nil },
+                set: { if !$0 { pendingDeleteDecrypted = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("删除已解密 IPA", role: .destructive) {
+                if let item = pendingDeleteDecrypted {
+                    try? FileManager.default.removeItem(at: item.url)
+                    DecryptArtifactIndex.remove(outputName: item.url.lastPathComponent, in: DecryptedFilesView.folderURL)
+                    NotificationCenter.default.post(name: NSNotification.Name("DecryptedFilesChanged"), object: nil)
+                }
+                pendingDeleteDecrypted = nil
+                Task { await refreshFiles() }
+            }
+            Button("取消", role: .cancel) { pendingDeleteDecrypted = nil }
+        } message: {
+            Text(pendingDeleteDecrypted?.url.lastPathComponent ?? "")
         }
         .confirmationDialog(
             "删除原始 IPA？",
@@ -246,6 +279,9 @@ struct AppPackageView: View {
         .padding(14)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .onTapGesture {
+            selectedDetail = PackageDetailSelection(url: url, name: name)
+        }
         .contextMenu {
             Button("解密 IPA", systemImage: "lock.open") { decrypt(url) }
                 .disabled(job?.state == .running)
@@ -298,6 +334,9 @@ struct AppPackageView: View {
             }
             Button("保存已解密 IPA", systemImage: "folder") {
                 FileActivityPresenter.shared.presentSaveToFiles(fileURL: item.url)
+            }
+            Button("删除 IPA", systemImage: "trash", role: .destructive) {
+                pendingDeleteDecrypted = item
             }
         }
     }
