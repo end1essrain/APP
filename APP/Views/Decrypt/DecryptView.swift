@@ -28,6 +28,8 @@ struct DecryptView: SwiftUI.View {
 
             ScrollViewReader { proxy in
                 List {
+                    importSection
+
                     if store.jobs.isEmpty {
                         emptySection
                     } else if !store.jobs.isEmpty {
@@ -144,6 +146,54 @@ struct DecryptView: SwiftUI.View {
                     showImporter = true
                 }
             }
+        }
+    }
+
+    private var importSection: some SwiftUI.View {
+        Section {
+            Button {
+                showImporter = true
+            } label: {
+                HStack(alignment: .center, spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(themeManager.accentColor.opacity(0.15))
+                        if store.isImporting {
+                            ProgressView()
+                                .scaleEffect(0.8)
+                                .tint(themeManager.accentColor)
+                        } else {
+                            Image(systemName: "square.and.arrow.down.on.square")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(themeManager.accentColor)
+                        }
+                    }
+                    .frame(width: 42, height: 42)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(store.isImporting ? "decrypt_importing".localized : "decrypt_import".localized)
+                            .font(.app(size: 15, weight: .semibold))
+                            .foregroundStyle(themeManager.textPrimary)
+                        Text("decrypt_import_hint".localized)
+                            .font(.app(size: 11))
+                            .foregroundStyle(themeManager.textSecondary)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain, sound: .tap)
+            .disabled(store.isImporting)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 2, trailing: 16))
         }
     }
 
