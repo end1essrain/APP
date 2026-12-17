@@ -19,6 +19,7 @@ struct AppPackageView: View {
     @State private var pendingDeleteURL: URL?
     @State private var pendingDeleteDecrypted: DecryptedFileItem?
     @State private var consoleJob: DecryptJob?
+    @State private var selectedDetail: PackageDetailDestination?
 
     private var documentsURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -83,6 +84,14 @@ struct AppPackageView: View {
         }
         .navigationTitle("应用包")
         .navigationBarTitleDisplayMode(.large)
+        .navigationDestination(item: $selectedDetail) { destination in
+            IPADetailsView(
+                ipaURL: destination.url,
+                appName: destination.appName,
+                embedsInNavigationStack: false
+            )
+            .environment(themeManager)
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -263,16 +272,11 @@ struct AppPackageView: View {
             return FileManager.default.fileExists(atPath: output.path)
         }()
         let status = hasDecryptedOutput
-            ? "已解密 · 请查看"
+            ? "已解密·请查看"
             : (job?.state == .running ? "解密中" : (job?.state == .failed ? "解密失败" : "原始 IPA"))
 
-        return NavigationLink {
-            IPADetailsView(
-                ipaURL: url,
-                appName: name,
-                embedsInNavigationStack: false
-            )
-            .environment(themeManager)
+        return Button {
+            selectedDetail = PackageDetailDestination(url: url, appName: name)
         } label: {
             HStack(spacing: 12) {
                 packageIcon(metadata?.iconPNG)
@@ -293,6 +297,9 @@ struct AppPackageView: View {
                     .foregroundStyle(hasDecryptedOutput ? .green : themeManager.textSecondary)
                 }
                 Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(themeManager.textSecondary.opacity(0.65))
             }
             .padding(14)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
@@ -331,13 +338,8 @@ struct AppPackageView: View {
         let displayName = !artifactName.isEmpty
             ? artifactName
             : (!metadataName.isEmpty ? metadataName : item.displayName)
-        return NavigationLink {
-            IPADetailsView(
-                ipaURL: item.url,
-                appName: displayName,
-                embedsInNavigationStack: false
-            )
-            .environment(themeManager)
+        return Button {
+            selectedDetail = PackageDetailDestination(url: item.url, appName: displayName)
         } label: {
             HStack(spacing: 12) {
                 packageIcon(metadata?.iconPNG)
@@ -361,6 +363,9 @@ struct AppPackageView: View {
                     .foregroundStyle(themeManager.accentColor)
             }
             .buttonStyle(.plain)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(themeManager.textSecondary.opacity(0.65))
         }
             .padding(14)
             .background(themeManager.surfacePrimary, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
