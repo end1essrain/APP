@@ -611,6 +611,26 @@ struct SearchView: SwiftUI.View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("tab_purchased".localized)
 
+                NavigationLink {
+                    TestFlightDownloadView(showsCloseButton: false, showsNavigationStack: false)
+                        .environment(themeManager)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "paperplane.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text("TF")
+                            .font(.app(size: 13, weight: .medium))
+                    }
+                    .foregroundColor(themeManager.accentForeground)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 8)
+                    .liquidGlassCapsule()
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("TestFlight")
+
             }
             .padding(.horizontal, 16)
             }
