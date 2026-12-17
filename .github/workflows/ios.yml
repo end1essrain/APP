@@ -16,6 +16,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Run downloader regression (12 scenarios)
         run: |
@@ -63,11 +65,43 @@ jobs:
       - name: Compile
         run: make
 
+      - name: Name IPA with version and increment
+        id: package
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          PLIST=build/Build/Products/Release-iphoneos/APP.app/Info.plist
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST")
+          PREFIX="ipa-${VERSION}_"
+          git fetch --tags --force
+
+          MAX=0
+          while IFS= read -r tag; do
+            number="${tag#"$PREFIX"}"
+            if [[ "$number" =~ ^[0-9]+$ ]] && (( number > MAX )); then
+              MAX=$number
+            fi
+          done < <(git tag --list "${PREFIX}*")
+
+          NEXT=$((MAX + 1))
+          TAG="${PREFIX}${NEXT}"
+          IPA_FILE="${VERSION}_${NEXT}.ipa"
+          git tag "$TAG"
+          git push origin "$TAG"
+          mv APP.ipa "$IPA_FILE"
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "sequence=$NEXT" >> "$GITHUB_OUTPUT"
+          echo "ipa_file=$IPA_FILE" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=${VERSION}_${NEXT}" >> "$GITHUB_OUTPUT"
+          echo "Created $IPA_FILE (tag $TAG)"
+
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: APP
-          path: APP.ipa
+          name: ${{ steps.package.outputs.artifact_name }}
+          path: ${{ steps.package.outputs.ipa_file }}
           archive: false
           if-no-files-found: error
 
@@ -115,13 +149,13 @@ jobs:
             exit 0
           fi
 
-          make delta OLD="$OLD" NEW=APP.ipa FROM="$PREV" TO="$VERSION"
+          make delta OLD="$OLD" NEW="${{ steps.package.outputs.ipa_file }}" FROM="$PREV" TO="$VERSION"
 
           ls -lh release/
           test -f "release/delta-$PREV-$VERSION.json" && test -f "release/delta-$PREV-$VERSION.bin"
 
           DELTA_BYTES=$(stat -f%z "release/delta-$PREV-$VERSION.bin")
-          IPA_BYTES=$(stat -f%z APP.ipa)
+          IPA_BYTES=$(stat -f%z "${{ steps.package.outputs.ipa_file }}")
           echo "delta $DELTA_BYTES bytes vs ipa $IPA_BYTES bytes"
           if [ "$DELTA_BYTES" -ge "$IPA_BYTES" ]; then
             echo "::warning::delta ($DELTA_BYTES B) is not smaller than full ipa ($IPA_BYTES B), skip publishing"
