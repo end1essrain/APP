@@ -37,7 +37,7 @@ struct AppPackageView: View {
     private var filteredDecrypted: [DecryptedFileItem] {
         decryptedFiles.filter { item in
             guard !searchText.isEmpty else { return true }
-            return [item.displayName, item.name, item.artifact?.bundleIdentifier ?? ""]
+            return [item.artifact?.appName ?? "", item.displayName, item.name, item.artifact?.bundleIdentifier ?? ""]
                 .contains { $0.localizedCaseInsensitiveContains(searchText) }
         }
     }
@@ -326,9 +326,11 @@ struct AppPackageView: View {
 
     private func decryptedRow(_ item: DecryptedFileItem) -> some View {
         let metadata = IPAMetadata.read(at: item.url)
-        let displayName = metadata?.appName.isEmpty == false
-            ? metadata!.appName
-            : item.displayName
+        let artifactName = item.artifact?.appName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let metadataName = metadata?.appName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let displayName = !artifactName.isEmpty
+            ? artifactName
+            : (!metadataName.isEmpty ? metadataName : item.displayName)
         return NavigationLink {
             IPADetailsView(
                 ipaURL: item.url,
