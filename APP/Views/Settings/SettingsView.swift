@@ -11,7 +11,6 @@ private enum SettingsSection: Int, CaseIterable, Identifiable {
     case sound
     case island
     case download
-    case icon
 
     var id: Int { rawValue }
 
@@ -19,7 +18,6 @@ private enum SettingsSection: Int, CaseIterable, Identifiable {
 }
 
 struct SettingsView: View {
-    @State private var currentIcon = AppIconManager.shared.currentAlternateIconName
     @Environment(ThemeManager.self) private var themeManager
     @EnvironmentObject private var appStore: AppStore
     @EnvironmentObject private var tabBarStyleManager: TabBarStyleManager
@@ -27,21 +25,11 @@ struct SettingsView: View {
     @ObservedObject private var languageManager = LanguageManager.shared
 
     @AppStorage("APP.userTintColor") private var selectedColorHex: String = "#007AFF"
-    @State private var showingIconError = false
-    @State private var iconErrorMessage = ""
-    @State private var pendingIconID: String?
     @State private var showAccountSheet = false
     @State private var showSystemFontPicker = false
     @State private var showPresetSheet = false
-    @State private var cachedIcons: [AltIcon] = []
     @State private var scrollTracker = ScrollVelocityTracker()
     @Namespace private var soundModeNS
-
-    private var allIcons: [AltIcon] {
-        cachedIcons.isEmpty ? Self.builtinIcons : cachedIcons
-    }
-
-    private static let builtinIcons = AppIconView.getAllIconsFromFolder()
 
     @AppStorage(SoundEffects.enabledKey) private var soundEffects = true
     @AppStorage(SoundEffects.volumeKey) private var soundVolume = 1.0
@@ -89,12 +77,6 @@ struct SettingsView: View {
             .modifier(FastScrollEnvironment(tracker: scrollTracker))
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarHidden(true)
-            .onAppear {
-                currentIcon = AppIconManager.shared.currentAlternateIconName
-                if cachedIcons.isEmpty {
-                    cachedIcons = AppIconView.getAllIconsFromFolder()
-                }
-            }
             .onChange(of: selectedColorHex) { _, newValue in
                 if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
                     for window in windowScene.windows {
@@ -121,11 +103,6 @@ struct SettingsView: View {
                     onCancel: { showSystemFontPicker = false }
                 )
                 .ignoresSafeArea()
-            }
-            .alert("icon_set_failed".localized, isPresented: $showingIconError) {
-                Button("ok".localized, role: .cancel) { }
-            } message: {
-                Text(iconErrorMessage)
             }
             .sheet(isPresented: $showPresetSheet) {
                 ThemePresetSheet()
@@ -1189,19 +1166,6 @@ extension SettingsView {
             )
     }
 
-    private var iconGridContent: some View {
-        LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 3),
-            spacing: 18
-        ) {
-            ForEach(allIcons) { icon in
-                iconItem(icon: icon)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 18)
-    }
-
     private var floatingTabBarSettingsContent: some View {
         VStack(spacing: 0) {
             HStack {
@@ -1351,62 +1315,7 @@ extension SettingsView {
         )
     }
 
-    @ViewBuilder
-    private func iconItem(icon: AltIcon) -> some View {
-        let isSelected = icon.key == nil ? currentIcon == nil : currentIcon == icon.key
-        let isPending = pendingIconID == icon.id
 
-        Button {
-            guard !isSelected, pendingIconID == nil else { return }
-            pendingIconID = icon.id
-
-            AppIconManager.shared.setAlternateIconName(icon.key) { success, error in
-                DispatchQueue.main.async {
-                    pendingIconID = nil
-                    if success {
-                        currentIcon = AppIconManager.shared.currentAlternateIconName
-                    } else {
-                        iconErrorMessage = error?.localizedDescription ?? "icon_set_failed_desc".localized
-                        showingIconError = true
-                    }
-                }
-            }
-        } label: {
-            ZStack(alignment: .bottomTrailing) {
-                Image(uiImage: icon.image)
-                    .appIconStyle(size: 62)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 62 * 0.2237, style: .continuous)
-                            .stroke(isSelected ? themeManager.accentColor : Color.clear, lineWidth: 2.5)
-                    )
-                    .shadow(
-                        color: isSelected ? themeManager.accentColor.opacity(0.45) : Color.clear,
-                        radius: 8,
-                        x: 0,
-                        y: 3
-                    )
-                    .opacity(isPending ? 0.45 : 1)
-
-                if isPending {
-                    ProgressView()
-                        .progressViewStyle(.circular)
-                        .frame(width: 62, height: 62)
-                }
-
-                if isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 20, weight: .bold))
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(Color.white, themeManager.accentColor)
-                        .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
-                        .offset(x: 4, y: 4)
-                }
-            }
-            .padding(6)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(ScaleButtonStyle())
-    }
 }
 
 struct SettingsIconBadge: View {
@@ -1734,12 +1643,6 @@ extension SettingsView {
             settingsSection("download") {
                 card {
                     connectionsRow
-                }
-            }
-        case .icon:
-            settingsSection("icon") {
-                card {
-                    iconGridContent
                 }
             }
         }
