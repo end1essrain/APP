@@ -208,6 +208,7 @@ struct PurchasedView: View {
             !request.package.isTestFlight &&
             request.localFilePath.map { FileManager.default.fileExists(atPath: $0) } == true
         }) {
+            IslandTaskFocusCenter.shared.downloadID = completed.id
             TabRouter.shared.select(.downloads)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
                 NotificationCenter.default.post(
