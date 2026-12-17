@@ -357,7 +357,7 @@ struct IPADetailsView: View {
 
     private func headerSection(_ details: IPADetails) -> some View {
         Section {
-            HStack(spacing: 14) {
+            VStack(spacing: 10) {
                 Group {
                     if let icon = model.icon {
                         Image(uiImage: icon)
@@ -366,40 +366,39 @@ struct IPADetailsView: View {
                     } else if let storeIconURL {
                         ResourceImage(
                             url: storeIconURL,
-                            pointSize: CGSize(width: 58, height: 58),
+                            pointSize: CGSize(width: 80, height: 80),
                             contentMode: .fill,
-                            cornerRadius: 13
+                            cornerRadius: 18
                         )
                     } else {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .fill(themeManager.fillSecondary)
                             .overlay(
                                 Image(systemName: "app.fill")
-                                    .font(.system(size: 22))
+                                    .font(.system(size: 30))
                                     .foregroundColor(themeManager.textSecondary)
                             )
                     }
                 }
-                .frame(width: 58, height: 58)
-                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .frame(width: 80, height: 80)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(details.name)
-                        .font(.app(size: 17, weight: .bold))
-                        .lineLimit(1)
-                    Text(details.bundleIdentifier)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundColor(themeManager.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
-                    Text("\(details.version) (\(details.buildNumber))")
-                        .font(.app(size: 11, weight: .medium))
-                        .foregroundColor(themeManager.textSecondary)
-                }
-                Spacer(minLength: 0)
+                Text(details.name)
+                    .font(.app(size: 18, weight: .bold))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                Text(details.bundleIdentifier)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(themeManager.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .textSelection(.enabled)
+                Text("\(details.version) (\(details.buildNumber))")
+                    .font(.app(size: 11, weight: .medium))
+                    .foregroundColor(themeManager.textSecondary)
             }
-            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
             .listRowBackground(Color.clear)
         }
     }
