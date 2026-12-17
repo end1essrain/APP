@@ -335,9 +335,10 @@ struct AppPackageView: View {
         let metadata = IPAMetadata.read(at: item.url)
         let artifactName = item.artifact?.appName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let metadataName = metadata?.appName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let displayName = !artifactName.isEmpty
-            ? artifactName
-            : (!metadataName.isEmpty ? metadataName : item.displayName)
+        let bundleIdentifier = metadata?.bundleIdentifier ?? item.artifact?.bundleIdentifier ?? ""
+        let displayName = [metadataName, artifactName, item.displayName].first {
+            !$0.isEmpty && $0 != bundleIdentifier
+        } ?? item.displayName
         return Button {
             selectedDetail = PackageDetailDestination(url: item.url, appName: displayName)
         } label: {
@@ -559,6 +560,12 @@ struct AppPackageView: View {
     }
 }
 
+
+private struct PackageDetailDestination: Identifiable, Hashable {
+    let id = UUID()
+    let url: URL
+    let appName: String
+}
 
 private struct PackageDecryptConsoleSheet: View {
     @ObservedObject var job: DecryptJob
