@@ -137,6 +137,8 @@
 "download_connections_effective" = "%@ · 预计实际使用 %d 条连接（每段至少 2 MB）";
 "all_start" = "全部开始";
 "no_downloads" = "暂无下载";
+"no_downloads_hint" = "去 App Store 搜索应用，或导入 IPA";
+"no_downloads_action" = "搜索";
 
 "account" = "账户";
 "apple_id" = "Apple ID";
@@ -225,7 +227,7 @@
 "clear_all" = "清除全部";
 "x_results_found" = "找到 %@ 个结果";
 "finding_best_results" = "为您寻找最佳结果";
-"app_downgrade" = "APP降级";
+"app_downgrade" = "App Store";
 "search_error" = "搜索出现问题";
 "purchasing" = "购买中";
 "purchase" = "购买";
