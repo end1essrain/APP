@@ -658,6 +658,9 @@ struct AppPackageView: SwiftUI.View {
         }
         .navigationTitle("tab_packages".localized)
         .navigationBarTitleDisplayMode(.inline)
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("CloseDecryptSheet"))) { _ in
+            destination = nil
+        }
         .sheet(item: $destination) { item in
             switch item {
             case .decrypt(let importImmediately):
