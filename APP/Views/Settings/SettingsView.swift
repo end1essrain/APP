@@ -12,7 +12,6 @@ private enum SettingsSection: Int, CaseIterable, Identifiable {
     case island
     case download
     case icon
-    case about
 
     var id: Int { rawValue }
 
@@ -28,12 +27,10 @@ struct SettingsView: View {
     @ObservedObject private var languageManager = LanguageManager.shared
 
     @AppStorage("APP.userTintColor") private var selectedColorHex: String = "#007AFF"
-    @ObservedObject private var updateChecker = UpdateChecker.shared
     @State private var showingIconError = false
     @State private var iconErrorMessage = ""
     @State private var pendingIconID: String?
     @State private var showAccountSheet = false
-    @State private var showUpdateSheet = false
     @State private var showSystemFontPicker = false
     @State private var showPresetSheet = false
     @State private var cachedIcons: [AltIcon] = []
@@ -112,10 +109,6 @@ struct SettingsView: View {
             .sheet(isPresented: $showAccountSheet) {
                 AccountSheetView()
                     .environmentObject(appStore)
-                    .environment(themeManager)
-            }
-            .sheet(isPresented: $showUpdateSheet) {
-                UpdateSheet(checker: updateChecker)
                     .environment(themeManager)
             }
             .sheet(isPresented: $showSystemFontPicker) {
@@ -280,70 +273,6 @@ struct SettingsView: View {
 extension SettingsView {
     private var appVersion: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "-"
-    }
-
-    private var updateRow: some View {
-        Button {
-            if updateChecker.hasUpdate {
-                showUpdateSheet = true
-                return
-            }
-            Task {
-                await updateChecker.check()
-                if updateChecker.hasUpdate {
-                    showUpdateSheet = true
-                }
-            }
-        } label: {
-            HStack(spacing: 12) {
-                SettingsIconBadge(systemName: "arrow.triangle.2.circlepath", tint: themeManager.accentForeground)
-
-                Text("check_updates".localized)
-                    .font(.app(size: 16))
-                    .foregroundStyle(themeManager.textPrimary)
-
-                Spacer()
-
-                updateStatusView
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(SettingsRowPressStyle(sound: .scan))
-        .disabled(updateChecker.state == .checking)
-    }
-
-    @ViewBuilder
-    private var updateStatusView: some View {
-        switch updateChecker.state {
-        case .idle:
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.tertiary)
-        case .checking:
-            ProgressView()
-                .scaleEffect(0.75)
-        case .upToDate:
-            Text("update_latest".localized)
-                .font(.app(size: 13))
-                .foregroundStyle(themeManager.textSecondary)
-        case .available(let version, _):
-            HStack(spacing: 4) {
-                Text("v\(version)")
-                    .font(.app(size: 13, weight: .semibold))
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 11, weight: .semibold))
-            }
-            .foregroundStyle(themeManager.accentForeground)
-        case .failed(let message):
-            Text(message)
-                .font(.app(size: 11))
-                .foregroundStyle(themeManager.textSecondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: 150, alignment: .trailing)
-        }
     }
 
     private var versionFooter: some View {
@@ -1811,12 +1740,6 @@ extension SettingsView {
             settingsSection("icon") {
                 card {
                     iconGridContent
-                }
-            }
-        case .about:
-            settingsSection("about") {
-                card {
-                    updateRow
                 }
             }
         }
