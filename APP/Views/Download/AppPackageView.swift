@@ -408,21 +408,6 @@ struct AppPackageView: View {
         let inbox = decryptStore.inboxURL
         let downloads = documentsURL.appendingPathComponent("Downloads", isDirectory: true)
         let roots = [downloads, inbox, documentsURL]
-        var seen = Set<String>()
-        var originals: [URL] = []
-        for root in roots {
-            let urls = (try? FileManager.default.contentsOfDirectory(
-                at: root,
-                includingPropertiesForKeys: [.isRegularFileKey],
-                options: [.skipsHiddenFiles]
-            )) ?? []
-            for url in urls where url.pathExtension.lowercased() == "ipa" {
-                let key = url.standardizedFileURL.path
-                guard seen.insert(key).inserted else { continue }
-                originals.append(url)
-            }
-        }
-        originalFiles = originals.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
 
         let folder = DecryptedFilesView.folderURL
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -433,6 +418,36 @@ struct AppPackageView: View {
         )) ?? []
         let artifacts = DecryptArtifactIndex.load(in: folder)
         let artifactMap = Dictionary(artifacts.map { ($0.outputName, $0) }) { first, _ in first }
+
+        // Once a source IPA has a successfully written decrypted artifact,
+        // keep the original file on disk but show it only in the Decrypted
+        // category. This is especially important for App Store downloads,
+        // which remain in Documents/Downloads after the decrypt job copies
+        // them into DecryptInbox.
+        let completedSourceNames = Set(artifacts.compactMap { artifact -> String? in
+            let output = folder.appendingPathComponent(artifact.outputName)
+            guard !artifact.outputName.isEmpty,
+                  FileManager.default.fileExists(atPath: output.path),
+                  !artifact.sourceName.isEmpty else { return nil }
+            return artifact.sourceName
+        })
+
+        var seen = Set<String>()
+        var originals: [URL] = []
+        for root in roots {
+            let rootURLs = (try? FileManager.default.contentsOfDirectory(
+                at: root,
+                includingPropertiesForKeys: [.isRegularFileKey],
+                options: [.skipsHiddenFiles]
+            )) ?? []
+            for url in rootURLs where url.pathExtension.lowercased() == "ipa" {
+                let key = url.standardizedFileURL.path
+                guard seen.insert(key).inserted,
+                      !completedSourceNames.contains(url.lastPathComponent) else { continue }
+                originals.append(url)
+            }
+        }
+        originalFiles = originals.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
         decryptedFiles = urls.filter { $0.pathExtension.lowercased() == "ipa" }.map { url in
             let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
             return DecryptedFileItem(
