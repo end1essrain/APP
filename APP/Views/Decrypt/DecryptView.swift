@@ -7,7 +7,6 @@ struct DecryptView: SwiftUI.View {
     @StateObject private var store = DecryptInboxStore.shared
 
     @State private var showImporter = false
-    @State private var originalIPAs: [URL] = []
     private let startsWithImporter: Bool
 
     init(startsWithImporter: Bool = false) {
@@ -29,9 +28,7 @@ struct DecryptView: SwiftUI.View {
 
             ScrollViewReader { proxy in
                 List {
-                    originalIPAsSection
-
-                    if store.jobs.isEmpty && originalIPAs.isEmpty {
+                    if store.jobs.isEmpty {
                         emptySection
                     } else if !store.jobs.isEmpty {
                         jobsSection
@@ -53,14 +50,6 @@ struct DecryptView: SwiftUI.View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 16) {
-                    Button {
-                        showImporter = true
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 17, weight: .semibold))
-                    }
-                    .accessibilityLabel("decrypt_import".localized)
-
                     if store.readyCount > 0 {
                         Button {
                             store.startAll()
@@ -150,98 +139,12 @@ struct DecryptView: SwiftUI.View {
         }
         .onAppear {
             store.reload()
-            reloadOriginalIPAs()
             if startsWithImporter {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                     showImporter = true
                 }
             }
         }
-    }
-
-    private var originalIPAsSection: some SwiftUI.View {
-        Section {
-            if originalIPAs.isEmpty {
-                Text("original_ipa_empty".localized)
-                    .font(.app(size: 12))
-                    .foregroundStyle(themeManager.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 14)
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            } else {
-                ForEach(originalIPAs, id: \.path) { url in
-                let metadata = IPAMetadata.read(at: url)
-                Button {
-                    Task {
-                        let failures = await store.importIPAs(from: [url])
-                        if !failures.isEmpty { importFailures = failures }
-                    }
-                } label: {
-                    HStack(spacing: 10) {
-                        Group {
-                            if let data = metadata?.iconPNG,
-                               let image = AppImageDownsampler.downsampledImage(from: data, maxPixel: 96) {
-                                Image(uiImage: image)
-                                    .resizable()
-                                    .aspectRatio(contentMode: .fit)
-                            } else {
-                                Image(systemName: "doc.zipper")
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(themeManager.accentColor)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(themeManager.accentColor.opacity(0.12))
-                            }
-                        }
-                        .frame(width: 40, height: 40)
-                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(metadata?.appName ?? url.deletingPathExtension().lastPathComponent)
-                                .font(.app(size: 14, weight: .semibold))
-                                .foregroundStyle(themeManager.textPrimary)
-                                .lineLimit(1)
-                            Text([metadata?.version, metadata?.bundleIdentifier]
-                                .compactMap { $0 }
-                                .filter { !$0.isEmpty }
-                                .joined(separator: " · "))
-                                .font(.system(size: 10, design: .monospaced))
-                                .foregroundStyle(themeManager.textSecondary)
-                                .lineLimit(1)
-                            Text("original_ipa_unencrypted".localized)
-                                .font(.app(size: 10, weight: .medium))
-                                .foregroundStyle(themeManager.accentColor)
-                        }
-
-                        Spacer(minLength: 4)
-                        Image(systemName: "arrow.down.circle")
-                            .font(.system(size: 16, weight: .medium))
-                            .foregroundStyle(themeManager.accentColor)
-                    }
-                    .padding(.vertical, 5)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain, sound: .tap)
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                }
-            }
-        } header: {
-            Text("original_ipa_title".localized)
-        }
-    }
-
-    private func reloadOriginalIPAs() {
-        let downloads = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Downloads", isDirectory: true)
-        let urls = (try? FileManager.default.contentsOfDirectory(
-            at: downloads,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles]
-        )) ?? []
-        originalIPAs = urls
-            .filter { $0.pathExtension.lowercased() == "ipa" }
-            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
 
     private var emptySection: some SwiftUI.View {
