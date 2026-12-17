@@ -56,7 +56,7 @@ final class PurchasedListController: UIViewController {
 
         let registration = UICollectionView.CellRegistration<OwnedAppCell, String> { [weak self] cell, _, id in
             guard let self, let app = self.itemsByID[id] else { return }
-            cell.configure(app: app, downloading: self.isDownloading(app)) { [weak self] in
+            cell.configure(app: app, downloading: self.isDownloading(app), downloaded: self.isDownloaded(app)) { [weak self] in
                 self?.onDownload?(app)
             }
         }
@@ -151,6 +151,9 @@ final class PurchasedListController: UIViewController {
                   let cell = collectionView.cellForItem(at: indexPath) as? OwnedAppCell,
                   let app = itemsByID[id] else { continue }
             cell.setDownloading(isDownloading(app))
+            cell.configure(app: app, downloading: isDownloading(app), downloaded: isDownloaded(app)) { [weak self] in
+                self?.onDownload?(app)
+            }
         }
     }
 
@@ -160,6 +163,15 @@ final class PurchasedListController: UIViewController {
             (request.runtime.status == .waiting ||
              request.runtime.status == .downloading ||
              request.runtime.status == .paused)
+        }
+    }
+
+    private func isDownloaded(_ app: OwnedApp) -> Bool {
+        UnifiedDownloadManager.shared.downloadRequests.contains { request in
+            request.bundleIdentifier == app.bundleID &&
+            request.runtime.status == .completed &&
+            !request.package.isTestFlight &&
+            request.localFilePath.map { FileManager.default.fileExists(atPath: $0) } == true
         }
     }
 
