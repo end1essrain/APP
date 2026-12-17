@@ -405,11 +405,8 @@ struct SearchView: SwiftUI.View {
                 .navigationViewStyle(.stack)
             }
             .sheet(isPresented: $showTestFlightSheet) {
-                NavigationStack {
-                    TestFlightDownloadView(showsCloseButton: true, showsNavigationStack: false)
-                        .environment(themeManager)
-                }
-                .environmentObject(appStore)
+                TestFlightDownloadView(showsCloseButton: true, showsNavigationStack: true)
+                    .environment(themeManager)
             }
             .sheet(isPresented: $showAccountSheet) {
                 AccountSheetView()
