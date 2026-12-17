@@ -85,10 +85,20 @@ struct AppPackageView: View {
         .navigationTitle("应用包")
         .navigationBarTitleDisplayMode(.large)
         .navigationDestination(item: $selectedDetail) { destination in
+            let relatedJob = destination.isDecrypted
+                ? decryptStore.jobs.first(where: { $0.outputURL?.standardizedFileURL == destination.url.standardizedFileURL })
+                : decryptJob(for: destination.url)
+            let hasOutput = relatedJob?.state == .completed
+                && relatedJob?.outputURL.map { FileManager.default.fileExists(atPath: $0.path) } == true
             IPADetailsView(
                 ipaURL: destination.url,
                 appName: destination.appName,
-                embedsInNavigationStack: false
+                embedsInNavigationStack: false,
+                isDecryptedFile: destination.isDecrypted,
+                hasDecryptedOutput: hasOutput,
+                onDecrypt: destination.isDecrypted ? nil : { decrypt(destination.url) },
+                onViewDecryptedResult: relatedJob == nil ? nil : { consoleJob = relatedJob },
+                onReDecrypt: destination.isDecrypted ? nil : { reDecrypt(destination.url) }
             )
             .environment(themeManager)
         }
@@ -276,7 +286,7 @@ struct AppPackageView: View {
             : (job?.state == .running ? "解密中" : (job?.state == .failed ? "解密失败" : "原始 IPA"))
 
         return Button {
-            selectedDetail = PackageDetailDestination(url: url, appName: name)
+            selectedDetail = PackageDetailDestination(url: url, appName: name, isDecrypted: false)
         } label: {
             HStack(spacing: 12) {
                 packageIcon(metadata?.iconPNG)
@@ -351,7 +361,7 @@ struct AppPackageView: View {
             !$0.isEmpty && $0 != bundleIdentifier
         } ?? item.displayName
         return Button {
-            selectedDetail = PackageDetailDestination(url: item.url, appName: displayName)
+            selectedDetail = PackageDetailDestination(url: item.url, appName: displayName, isDecrypted: true)
         } label: {
             HStack(spacing: 12) {
                 packageIcon(metadata?.iconPNG)
@@ -466,6 +476,15 @@ struct AppPackageView: View {
             consoleJob = importedJob
             decryptStore.start(importedJob)
             await refreshFiles()
+        }
+    }
+
+    private func reDecrypt(_ url: URL) {
+        if let existingJob = decryptJob(for: url) {
+            decryptStore.start(existingJob)
+            consoleJob = existingJob
+        } else {
+            decrypt(url)
         }
     }
 
@@ -587,6 +606,7 @@ private struct PackageDetailDestination: Identifiable, Hashable {
     let id = UUID()
     let url: URL
     let appName: String
+    let isDecrypted: Bool
 }
 
 private struct PackageDecryptConsoleSheet: View {
