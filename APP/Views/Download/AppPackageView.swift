@@ -337,20 +337,12 @@ struct AppPackageView: View {
         }
         .buttonStyle(.plain)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button(role: .destructive) { pendingDeleteURL = url } label: {
-                VStack(spacing: 5) {
-                    Image(systemName: "trash.fill")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(Color.red, in: Circle())
-                    Text("删除")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.red)
-                }
-                .frame(minWidth: 58, minHeight: 64)
+            Button {
+                pendingDeleteURL = url
+            } label: {
+                Label("delete".localized, systemImage: "trash")
             }
-            .tint(.clear)
+            .tint(.red)
             .disabled(job?.state == .running)
         }
         .contextMenu {
@@ -415,20 +407,12 @@ struct AppPackageView: View {
         }
         .buttonStyle(.plain)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button(role: .destructive) { pendingDeleteDecrypted = item } label: {
-                VStack(spacing: 5) {
-                    Image(systemName: "trash.fill")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(Color.red, in: Circle())
-                    Text("删除")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.red)
-                }
-                .frame(minWidth: 58, minHeight: 64)
+            Button {
+                pendingDeleteDecrypted = item
+            } label: {
+                Label("delete".localized, systemImage: "trash")
             }
-            .tint(.clear)
+            .tint(.red)
         }
         .contextMenu {
             Button("分享已解密 IPA", systemImage: "square.and.arrow.up") {
