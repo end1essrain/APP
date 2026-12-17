@@ -71,7 +71,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          VERSION="3.2.0"
+          PLIST="build/Build/Products/Release-iphoneos/APP.app/Info.plist"
+          if [ ! -f "$PLIST" ]; then
+            echo "::error::Built app Info.plist not found: $PLIST"
+            exit 1
+          fi
+
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$PLIST")
+          if [[ ! "$VERSION" =~ ^[A-Za-z0-9.-]+$ ]]; then
+            echo "::error::Invalid CFBundleVersion for artifact filename: $VERSION"
+            exit 1
+          fi
+
           PREFIX="ipa-${VERSION}_"
           git fetch --tags --force
 
@@ -94,7 +105,7 @@ jobs:
           echo "sequence=$NEXT" >> "$GITHUB_OUTPUT"
           echo "ipa_file=$IPA_FILE" >> "$GITHUB_OUTPUT"
           echo "artifact_name=${VERSION}_${NEXT}" >> "$GITHUB_OUTPUT"
-          echo "Created $IPA_FILE (tag $TAG)"
+          echo "Created $IPA_FILE (CFBundleVersion=$VERSION, tag $TAG)"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
