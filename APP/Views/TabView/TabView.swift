@@ -177,19 +177,15 @@ struct TabbarView: View {
 
     @available(iOS 18.0, *)
     private var modernStandardTabView: some View {
+        // Keep the search page as a normal tab. The special search role can
+        // trigger the system "More" interface when the tab set changes.
         TabView(selection: $selectedTab) {
-            ForEach(tabOrder.order.filter { $0 != .search }, id: \.self) { tab in
+            ForEach(tabOrder.order, id: \.self) { tab in
                 Tab(value: tab) {
                     tabContent(for: tab)
                 } label: {
                     Label(tab.title, systemImage: tab.icon)
                 }
-            }
-
-            Tab(value: TabEnum.search, role: .search) {
-                tabContent(for: .search)
-            } label: {
-                Label(TabEnum.search.title, systemImage: TabEnum.search.icon)
             }
         }
         .animation(selectedTab == .sign ? nil : .easeInOut(duration: 0.14), value: selectedTab)
