@@ -443,7 +443,7 @@ struct AppPackageView: View {
         let metadata = IPAMetadata.read(at: url)
         let manager = UnifiedDownloadManager.shared
 
-        if let job = decryptStore.jobs.first(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) {
+        if let job = decryptJob(for: url) {
             decryptStore.remove(job)
         }
         try? FileManager.default.removeItem(at: url)
@@ -536,7 +536,7 @@ private struct PackageDecryptConsoleSheet: View {
     let accentColor: Color
     let onCancel: () -> Void
     let onShare: () -> Void
-    @Environment(\\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
