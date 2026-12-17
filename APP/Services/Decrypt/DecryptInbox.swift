@@ -260,7 +260,7 @@ final class DecryptInboxStore: ObservableObject {
     }
 
     @discardableResult
-    func importIPAs(from sources: [URL]) async -> [String] {
+    func importIPAs(from sources: [URL], autoStart: Bool = true) async -> [String] {
         guard !sources.isEmpty else { return [] }
         isImporting = true
         defer { isImporting = false }
@@ -272,7 +272,7 @@ final class DecryptInboxStore: ObservableObject {
                 jobs.insert(job, at: 0)
                 geniePendingEmerges.insert(job.id)
                 SoundEffects.play(.bubble)
-                pump()
+                if autoStart { pump() }
             } catch {
                 failures.append("\(source.lastPathComponent)：\(error.localizedDescription)")
             }
