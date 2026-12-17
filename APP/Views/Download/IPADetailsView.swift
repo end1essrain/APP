@@ -132,51 +132,61 @@ struct IPADetailsView: View {
     @StateObject private var model = IPADetailsModel()
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let details = model.details {
-                    content(details)
-                } else if case .failed(let message, let canRetry) = model.phase {
-                    errorState(message, canRetry: canRetry)
-                } else {
-                    loadingState
+        Group {
+            if embedsInNavigationStack {
+                NavigationStack { detailContent }
+            } else {
+                detailContent
+            }
+        }
+        .task { model.load(url: ipaURL) }
+        .onDisappear { model.cancel() }
+    }
+
+    private var detailContent: some View {
+        Group {
+            if let details = model.details {
+                content(details)
+            } else if case .failed(let message, let canRetry) = model.phase {
+                errorState(message, canRetry: canRetry)
+            } else {
+                loadingState
+            }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Menu {
+                    Button {
+                        SoundEffects.play(.tap)
+                        FileActivityPresenter.shared.presentSaveToFiles(fileURL: ipaURL)
+                    } label: {
+                        Label("save".localized, systemImage: "folder.badge.plus")
+                    }
+
+                    Button {
+                        SoundEffects.play(.swoosh)
+                        FileActivityPresenter.shared.presentShare(
+                            fileURL: ipaURL,
+                            subject: "share_ipa".localized
+                        )
+                    } label: {
+                        Label("share".localized, systemImage: "square.and.arrow.up")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 16, weight: .medium))
                 }
             }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        Button {
-                            SoundEffects.play(.tap)
-                            FileActivityPresenter.shared.presentSaveToFiles(fileURL: ipaURL)
-                        } label: {
-                            Label("save".localized, systemImage: "folder.badge.plus")
-                        }
 
-                        Button {
-                            SoundEffects.play(.swoosh)
-                            FileActivityPresenter.shared.presentShare(
-                                fileURL: ipaURL,
-                                subject: "share_ipa".localized
-                            )
-                        } label: {
-                            Label("share".localized, systemImage: "square.and.arrow.up")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.system(size: 16, weight: .medium))
-                    }
-                }
-
+            if embedsInNavigationStack {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("back".localized) { dismiss() }
                         .font(.app(size: 15, weight: .semibold))
                 }
             }
         }
-        .task { model.load(url: ipaURL) }
-        .onDisappear { model.cancel() }
     }
 
     private var title: String {
