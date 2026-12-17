@@ -12,7 +12,12 @@ struct DecryptedFileItem: Identifiable {
     var isPartial: Bool { name.contains("-PARTIAL") }
 
     var displayName: String {
-        name
+        let bundleIdentifier = artifact?.bundleIdentifier ?? ""
+        let artifactName = artifact?.appName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let metadataName = IPAMetadata.read(at: url)?.appName.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !artifactName.isEmpty && artifactName != bundleIdentifier { return artifactName }
+        if !metadataName.isEmpty && metadataName != bundleIdentifier { return metadataName }
+        return name
             .replacingOccurrences(of: "-PARTIAL.ipa", with: "")
             .replacingOccurrences(of: "-decrypted.ipa", with: "")
     }
