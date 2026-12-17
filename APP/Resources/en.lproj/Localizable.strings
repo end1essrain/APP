@@ -1,5 +1,6 @@
 "tab_settings" = "Settings";
 "tab_downloads" = "Downloads";
+"tab_packages" = "Packages";
 "tab_search" = "Search";
 
 "cancel" = "Cancel";
@@ -139,6 +140,9 @@
 "no_downloads" = "No Downloads";
 "no_downloads_hint" = "Search apps in the App Store or import an IPA";
 "no_downloads_action" = "Search";
+"app_package_import_desc" = "Choose and import IPA files from Files";
+"app_package_decrypt_desc" = "View pending jobs and decrypt apps";
+"app_package_files_desc" = "Manage decrypted and partially processed IPA files";
 
 "account" = "Account";
 "apple_id" = "Apple ID";
