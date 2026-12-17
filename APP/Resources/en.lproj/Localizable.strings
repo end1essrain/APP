@@ -137,6 +137,8 @@
 "download_connections_effective" = "%@ · about %d connections in use (2 MB per segment minimum)";
 "all_start" = "Start All";
 "no_downloads" = "No Downloads";
+"no_downloads_hint" = "Search apps in the App Store or import an IPA";
+"no_downloads_action" = "Search";
 
 "account" = "Account";
 "apple_id" = "Apple ID";
@@ -225,7 +227,7 @@
 "clear_all" = "Clear All";
 "x_results_found" = "%@ Results Found";
 "finding_best_results" = "Finding the best results for you";
-"app_downgrade" = "App Downgrade";
+"app_downgrade" = "App Store";
 "search_error" = "Search Error";
 "purchasing" = "Purchasing";
 "purchase" = "Purchase";
