@@ -126,6 +126,7 @@ struct IPADetailsView: View {
     let ipaURL: URL
     let appName: String
     var storeIconURL: URL? = nil
+    var embedsInNavigationStack: Bool = true
 
     @Environment(\.dismiss) private var dismiss
     @Environment(ThemeManager.self) var themeManager
