@@ -1050,8 +1050,6 @@ struct SearchView: SwiftUI.View {
                 Text("app_downgrade".localized)
                     .font(.app(.title))
                     .foregroundColor(themeManager.textPrimary)
-                    .font(.app(.body))
-                    .foregroundColor(themeManager.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(4)
             }
