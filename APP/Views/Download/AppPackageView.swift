@@ -340,9 +340,17 @@ struct AppPackageView: View {
             Button {
                 pendingDeleteURL = url
             } label: {
-                Label("delete".localized, systemImage: "trash")
+                VStack(spacing: 5) {
+                    Image(systemName: "trash.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                    Text("delete".localized)
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .foregroundStyle(.white)
+                .frame(width: 64, height: 64)
+                .background(Color.red, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
             }
-            .tint(.red)
+            .tint(.clear)
             .disabled(job?.state == .running)
         }
         .contextMenu {
@@ -410,9 +418,17 @@ struct AppPackageView: View {
             Button {
                 pendingDeleteDecrypted = item
             } label: {
-                Label("delete".localized, systemImage: "trash")
+                VStack(spacing: 5) {
+                    Image(systemName: "trash.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                    Text("delete".localized)
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .foregroundStyle(.white)
+                .frame(width: 64, height: 64)
+                .background(Color.red, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
             }
-            .tint(.red)
+            .tint(.clear)
         }
         .contextMenu {
             Button("分享已解密 IPA", systemImage: "square.and.arrow.up") {
