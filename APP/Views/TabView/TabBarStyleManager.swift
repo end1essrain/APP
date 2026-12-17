@@ -65,7 +65,7 @@ final class TabBarStyleManager: ObservableObject {
            let style = TabBarStyle(rawValue: saved) {
             self.currentStyle = style
         } else {
-            self.currentStyle = .systemDefault
+            self.currentStyle = .floatingCard
         }
 
         self.floatingConfig = .default
