@@ -131,7 +131,7 @@ final class OwnedAppCell: UICollectionViewCell {
         setDownloading(false)
     }
 
-    func configure(app: OwnedApp, downloading: Bool, action: @escaping () -> Void) {
+    func configure(app: OwnedApp, downloading: Bool, downloaded: Bool, action: @escaping () -> Void) {
         let fonts = Self.resolvedFonts()
         self.action = action
 
@@ -145,8 +145,9 @@ final class OwnedAppCell: UICollectionViewCell {
         versionLabel.isHidden = !showsVersion
 
         actionButton.titleLabel?.font = fonts.action
-        actionButton.setTitle("download".localized, for: .normal)
-        actionButton.accessibilityLabel = "download".localized
+        let actionTitle = downloaded ? "install".localized : "download".localized
+        actionButton.setTitle(actionTitle, for: .normal)
+        actionButton.accessibilityLabel = actionTitle
 
         setDownloading(downloading)
         loadIcon(app.iconURL)
