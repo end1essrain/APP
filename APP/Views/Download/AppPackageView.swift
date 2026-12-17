@@ -85,8 +85,18 @@ struct AppPackageView: View {
         .navigationTitle("应用包")
         .navigationBarTitleDisplayMode(.large)
         .navigationDestination(item: $selectedDetail) { destination in
+            let destinationMetadata = IPAMetadata.read(at: destination.url)
+            let artifact = destination.isDecrypted
+                ? DecryptArtifactIndex.load(in: DecryptedFilesView.folderURL).first(where: { $0.outputName == destination.url.lastPathComponent })
+                : nil
             let relatedJob = destination.isDecrypted
-                ? decryptStore.jobs.first(where: { $0.outputURL?.standardizedFileURL == destination.url.standardizedFileURL })
+                ? (decryptStore.jobs.first(where: { $0.outputURL?.standardizedFileURL == destination.url.standardizedFileURL })
+                    ?? decryptStore.jobs.first(where: { $0.url.lastPathComponent == artifact?.sourceName })
+                    ?? decryptStore.jobs.first(where: {
+                        guard let metadata = destinationMetadata else { return false }
+                        return $0.metadata.bundleIdentifier == metadata.bundleIdentifier
+                            && $0.metadata.version == metadata.version
+                    }))
                 : decryptJob(for: destination.url)
             let hasOutput = relatedJob?.state == .completed
                 && relatedJob?.outputURL.map { FileManager.default.fileExists(atPath: $0.path) } == true
