@@ -25,6 +25,7 @@ struct AppPackageView: View {
     @State private var pendingDeleteURL: URL?
     @State private var pendingDeleteDecrypted: DecryptedFileItem?
     @State private var selectedDetail: PackageDetailSelection?
+    @State private var consoleJob: DecryptJob?
 
     private var documentsURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -117,6 +118,19 @@ struct AppPackageView: View {
             IPADetailsView(ipaURL: detail.url, appName: detail.name)
                 .environment(themeManager)
         }
+        .sheet(item: $consoleJob) { job in
+            PackageDecryptConsoleSheet(
+                job: job,
+                accentColor: themeManager.accentColor,
+                onCancel: { decryptStore.cancel(job) },
+                onShare: {
+                    if let output = job.outputURL {
+                        shareItem = ShareFile(url: output)
+                    }
+                }
+            )
+            .environment(themeManager)
+        }
         .alert("导入结果", isPresented: Binding(
             get: { !importFailures.isEmpty },
             set: { if !$0 { importFailures = [] } }
@@ -173,6 +187,9 @@ struct AppPackageView: View {
         }
         .task { await refreshFiles() }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("DecryptedFilesChanged"))) { _ in
+            Task { await refreshFiles() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("DecryptJobsChanged"))) { _ in
             Task { await refreshFiles() }
         }
     }
@@ -251,8 +268,10 @@ struct AppPackageView: View {
         let name = metadata?.appName ?? url.deletingPathExtension().lastPathComponent
         let version = metadata?.version ?? ""
         let size = fileSize(url)
-        let job = decryptStore.jobs.first { $0.url.standardizedFileURL == url.standardizedFileURL }
-        let status = job?.state == .completed ? "已解密" : (job?.state == .running ? "解密中" : (job?.state == .failed ? "解密失败" : "原始 IPA"))
+        let job = decryptJob(for: url)
+        let status = job?.state == .completed && job?.outputURL.map({ FileManager.default.fileExists(atPath: $0.path) }) == true
+            ? "已解密"
+            : (job?.state == .running ? "解密中" : (job?.state == .failed ? "解密失败" : "原始 IPA"))
 
         return HStack(spacing: 12) {
             packageIcon(metadata?.iconPNG)
@@ -367,20 +386,46 @@ struct AppPackageView: View {
     private func decrypt(_ url: URL) {
         let metadata = IPAMetadata.read(at: url)
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
-        let existingJob = decryptStore.jobs.first { job in
-            job.url.standardizedFileURL == url.standardizedFileURL ||
-            (job.metadata.bundleIdentifier == metadata?.bundleIdentifier &&
-             job.metadata.version == metadata?.version &&
-             job.size == size)
-        }
+        let existingJob = decryptJob(for: url)
+
         if let existingJob {
-            decryptStore.start(existingJob)
-        } else {
-            Task {
-                let failures = await decryptStore.importIPAs(from: [url])
-                if !failures.isEmpty { importFailures = failures }
-                await refreshFiles()
+            if existingJob.state != .completed || existingJob.outputURL.map({ !FileManager.default.fileExists(atPath: $0.path) }) != false {
+                decryptStore.start(existingJob)
             }
+            consoleJob = existingJob
+            return
+        }
+
+        Task { @MainActor in
+            let failures = await decryptStore.importIPAs(from: [url], autoStart: false)
+            if !failures.isEmpty {
+                importFailures = failures
+                return
+            }
+            let importedJob = decryptStore.jobs.first { job in
+                job.metadata.bundleIdentifier == metadata?.bundleIdentifier &&
+                job.metadata.version == metadata?.version &&
+                job.size == size
+            }
+            guard let importedJob else {
+                await refreshFiles()
+                return
+            }
+            consoleJob = importedJob
+            decryptStore.start(importedJob)
+            await refreshFiles()
+        }
+    }
+
+    private func decryptJob(for url: URL) -> DecryptJob? {
+        let metadata = IPAMetadata.read(at: url)
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        return decryptStore.jobs.first { job in
+            if job.url.standardizedFileURL == url.standardizedFileURL { return true }
+            guard let metadata, !metadata.bundleIdentifier.isEmpty else { return false }
+            return job.metadata.bundleIdentifier == metadata.bundleIdentifier &&
+                job.metadata.version == metadata.version &&
+                job.size == size
         }
     }
 
@@ -436,7 +481,9 @@ struct AppPackageView: View {
         decryptStore.reload()
         let inbox = decryptStore.inboxURL
         let downloads = documentsURL.appendingPathComponent("Downloads", isDirectory: true)
-        let roots = [downloads, inbox, documentsURL]
+        // Prefer the real downloaded/document source. DecryptInbox contains
+        // working copies; deduplicate them against the original by IPA identity.
+        let roots = [downloads, documentsURL, inbox]
 
         let folder = DecryptedFilesView.folderURL
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -448,31 +495,25 @@ struct AppPackageView: View {
         let artifacts = DecryptArtifactIndex.load(in: folder)
         let artifactMap = Dictionary(artifacts.map { ($0.outputName, $0) }) { first, _ in first }
 
-        // Once a source IPA has a successfully written decrypted artifact,
-        // keep the original file on disk but show it only in the Decrypted
-        // category. This is especially important for App Store downloads,
-        // which remain in Documents/Downloads after the decrypt job copies
-        // them into DecryptInbox.
-        let completedSourceNames = Set(artifacts.compactMap { artifact -> String? in
-            let output = folder.appendingPathComponent(artifact.outputName)
-            guard !artifact.outputName.isEmpty,
-                  FileManager.default.fileExists(atPath: output.path),
-                  !artifact.sourceName.isEmpty else { return nil }
-            return artifact.sourceName
-        })
-
-        var seen = Set<String>()
+        var seenPaths = Set<String>()
+        var seenPackages = Set<String>()
         var originals: [URL] = []
         for root in roots {
             let rootURLs = (try? FileManager.default.contentsOfDirectory(
                 at: root,
-                includingPropertiesForKeys: [.isRegularFileKey],
+                includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
                 options: [.skipsHiddenFiles]
             )) ?? []
             for url in rootURLs where url.pathExtension.lowercased() == "ipa" {
-                let key = url.standardizedFileURL.path
-                guard seen.insert(key).inserted,
-                      !completedSourceNames.contains(url.lastPathComponent) else { continue }
+                let path = url.standardizedFileURL.path
+                guard seenPaths.insert(path).inserted else { continue }
+                let metadata = IPAMetadata.read(at: url)
+                let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                let identity: String? = {
+                    guard let metadata, !metadata.bundleIdentifier.isEmpty else { return nil }
+                    return "\(metadata.bundleIdentifier)|\(metadata.version)|\(size)"
+                }()
+                if let identity, !seenPackages.insert(identity).inserted { continue }
                 originals.append(url)
             }
         }
@@ -486,5 +527,40 @@ struct AppPackageView: View {
                 artifact: artifactMap[url.lastPathComponent]
             )
         }.sorted { $0.modified > $1.modified }
+    }
+}
+
+
+private struct PackageDecryptConsoleSheet: View {
+    @ObservedObject var job: DecryptJob
+    let accentColor: Color
+    let onCancel: () -> Void
+    let onShare: () -> Void
+    @Environment(\\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                DecryptConsoleView(
+                    log: job.log,
+                    outcome: job.state.consoleOutcome,
+                    appName: job.displayName,
+                    bundleIdentifier: job.metadata.bundleIdentifier,
+                    message: job.message,
+                    decryptedURL: job.outputURL,
+                    accentColor: accentColor,
+                    onCancel: onCancel,
+                    onShare: onShare
+                )
+                .padding(14)
+            }
+            .navigationTitle("脱壳控制台")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("关闭") { dismiss() }
+                }
+            }
+        }
     }
 }
