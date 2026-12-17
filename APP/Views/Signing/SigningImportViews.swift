@@ -70,8 +70,11 @@ struct SigningIPAPickerSheet: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(themeManager.accentColor)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .multilineTextAlignment(.center)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .center)
         .padding(.vertical, 24)
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
