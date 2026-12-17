@@ -646,7 +646,7 @@ struct SignView: SwiftUI.View {
                                 .id(Self.scrollBottomAnchor)
                         }
                     }
-                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollBounceBehavior(.always, axes: .vertical)
                     .coordinateSpace(name: "signingScroll")
                     .glassScrollEdge()
                     .modifier(ScrollOffsetObserver(tracker: scrollTracker))
