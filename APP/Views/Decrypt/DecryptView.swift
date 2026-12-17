@@ -29,9 +29,7 @@ struct DecryptView: SwiftUI.View {
 
             ScrollViewReader { proxy in
                 List {
-                    if !originalIPAs.isEmpty {
-                        originalIPAsSection
-                    }
+                    originalIPAsSection
 
                     if store.jobs.isEmpty && originalIPAs.isEmpty {
                         emptySection
@@ -163,7 +161,16 @@ struct DecryptView: SwiftUI.View {
 
     private var originalIPAsSection: some SwiftUI.View {
         Section {
-            ForEach(originalIPAs, id: \.path) { url in
+            if originalIPAs.isEmpty {
+                Text("original_ipa_empty".localized)
+                    .font(.app(size: 12))
+                    .foregroundStyle(themeManager.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 14)
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            } else {
+                ForEach(originalIPAs, id: \.path) { url in
                 let metadata = IPAMetadata.read(at: url)
                 Button {
                     Task {
@@ -217,6 +224,7 @@ struct DecryptView: SwiftUI.View {
                 .buttonStyle(.plain, sound: .tap)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
+                }
             }
         } header: {
             Text("original_ipa_title".localized)
