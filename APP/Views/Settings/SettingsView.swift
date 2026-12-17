@@ -618,6 +618,12 @@ extension SettingsView {
                     )
                     rowDivider(inset: 58)
                     islandToggleRow(
+                        icon: "signature",
+                        title: "live_island_sign".localized,
+                        isOn: $islandSettings.showsSign
+                    )
+                    rowDivider(inset: 58)
+                    islandToggleRow(
                         icon: "lock.open",
                         title: "live_island_decrypt".localized,
                         isOn: $islandSettings.showsDecrypt
