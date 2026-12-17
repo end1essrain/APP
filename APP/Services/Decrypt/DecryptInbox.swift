@@ -464,6 +464,8 @@ final class DecryptInboxStore: ObservableObject {
                 SoundEffects.play(.error)
             }
 
+            NotificationCenter.default.post(name: NSNotification.Name("DecryptJobsChanged"), object: nil)
+
             if job.state == .completed {
                 DecryptActivityManager.shared.finish(
                     key: IslandTaskKey.decrypt(job.id),
