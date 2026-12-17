@@ -618,7 +618,7 @@ struct SearchView: SwiftUI.View {
                     HStack(spacing: 5) {
                         Image(systemName: "paperplane.fill")
                             .font(.system(size: 12, weight: .semibold))
-                        Text("TF")
+                        Text("TestFlight")
                             .font(.app(size: 13, weight: .medium))
                     }
                     .foregroundColor(themeManager.accentForeground)
