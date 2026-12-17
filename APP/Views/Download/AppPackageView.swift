@@ -394,11 +394,40 @@ struct AppPackageView: View {
     }
 
     private func performDeleteOriginal(_ url: URL) {
+        let standardizedPath = url.standardizedFileURL.path
+        let metadata = IPAMetadata.read(at: url)
+        let manager = UnifiedDownloadManager.shared
+
         if let job = decryptStore.jobs.first(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) {
             decryptStore.remove(job)
-        } else {
-            try? FileManager.default.removeItem(at: url)
         }
+        try? FileManager.default.removeItem(at: url)
+
+        // If this IPA came from an App Store download, also remove its
+        // completed download record and the record's cached island icon.
+        let relatedDownloads = manager.downloadRequests.filter { request in
+            guard !request.package.isTestFlight,
+                  request.runtime.status == .completed else { return false }
+            if request.localFilePath.map({ URL(fileURLWithPath: $0).standardizedFileURL.path }) == standardizedPath {
+                return true
+            }
+            guard let metadata,
+                  !metadata.bundleIdentifier.isEmpty,
+                  request.bundleIdentifier == metadata.bundleIdentifier,
+                  request.version == metadata.version else { return false }
+            return true
+        }
+
+        for request in relatedDownloads {
+            if let localPath = request.localFilePath {
+                try? FileManager.default.removeItem(atPath: localPath)
+            }
+            manager.deleteDownload(request: request)
+        }
+        if !relatedDownloads.isEmpty {
+            manager.saveDownloadTasks()
+        }
+
         Task { await refreshFiles() }
     }
 
