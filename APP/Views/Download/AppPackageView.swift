@@ -308,8 +308,19 @@ struct AppPackageView: View {
         .buttonStyle(.plain)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) { pendingDeleteURL = url } label: {
-                Label("删除", systemImage: "trash")
+                VStack(spacing: 5) {
+                    Image(systemName: "trash.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Color.red, in: Circle())
+                    Text("删除")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white)
+                }
+                .frame(minWidth: 58, minHeight: 64)
             }
+            .tint(.red)
             .disabled(job?.state == .running)
         }
         .contextMenu {
@@ -375,8 +386,19 @@ struct AppPackageView: View {
         .buttonStyle(.plain)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) { pendingDeleteDecrypted = item } label: {
-                Label("删除", systemImage: "trash")
+                VStack(spacing: 5) {
+                    Image(systemName: "trash.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Color.red, in: Circle())
+                    Text("删除")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.white)
+                }
+                .frame(minWidth: 58, minHeight: 64)
             }
+            .tint(.red)
         }
         .contextMenu {
             Button("分享已解密 IPA", systemImage: "square.and.arrow.up") {
