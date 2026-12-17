@@ -10,7 +10,6 @@
 		3C360D069E1903A6A0AA2DDB /* AppleAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 8BE6990CEB031658612F1949 /* AppleAuth */; };
 		681E98F3353E3F41694CB729 /* APPWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 939B39DEA649D26C724F3B39 /* APPWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		851F44E62FDDECA400574B00 /* Vapor in Frameworks */ = {isa = PBXBuildFile; productRef = 851F44E52FDDECA400574B00 /* Vapor */; };
-		A1D100000000000000000002 /* APP/InAppPurchase.dylib in Copy InAppPurchase.dylib */ = {isa = PBXBuildFile; fileRef = A1D100000000000000000001 /* APP/InAppPurchase.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		AA1000000000000000000001 /* Nuke in Frameworks */ = {isa = PBXBuildFile; productRef = AA1000000000000000000004 /* Nuke */; };
 		AA1000000000000000000002 /* NukeUI in Frameworks */ = {isa = PBXBuildFile; productRef = AA1000000000000000000005 /* NukeUI */; };
 		AB1000000000000000000001 /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = AB1000000000000000000003 /* MarkdownUI */; };
@@ -57,17 +56,6 @@
 			name = "Copy libiosexec to App Root";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		A1D100000000000000000003 /* Copy InAppPurchase.dylib */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "";
-			dstSubfolderSpec = 1;
-			files = (
-				A1D100000000000000000002 /* APP/InAppPurchase.dylib in Copy InAppPurchase.dylib */,
-			);
-			name = "Copy InAppPurchase.dylib";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		DC2F998AB38D4711DD156A63 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -84,7 +72,6 @@
 /* Begin PBXFileReference section */
 		851FD95F2E578774002136BA /* APP.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = APP.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		939B39DEA649D26C724F3B39 /* APPWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = APPWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		A1D100000000000000000001 /* APP/InAppPurchase.dylib */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.dylib"; path = APP/InAppPurchase.dylib; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -98,7 +85,6 @@
 		A1C100000000000000000001 /* Exceptions for "APP" folder in "APP" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				InAppPurchase.dylib,
 				Info.plist,
 			);
 			target = 851FD95E2E578774002136BA /* APP */;
@@ -193,7 +179,6 @@
 		856CCA8930AF298000764042 /* Recovered References */ = {
 			isa = PBXGroup;
 			children = (
-				A1D100000000000000000001 /* APP/InAppPurchase.dylib */,
 			);
 			name = "Recovered References";
 			sourceTree = "<group>";
@@ -239,7 +224,6 @@
 				851FD95D2E578774002136BA /* Resources */,
 				85B1AA9B2F00000000D00002 /* Copy Files */,
 				85B1AAC02F00000000D0000C /* Copy libiosexec to App Root */,
-				A1D100000000000000000003 /* Copy InAppPurchase.dylib */,
 				DC2F998AB38D4711DD156A63 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
