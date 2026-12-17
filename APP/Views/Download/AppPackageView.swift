@@ -291,7 +291,7 @@ struct AppPackageView: View {
             .buttonStyle(.plain)
         }
         .padding(14)
-        .background(themeManager.cardBackgroundColor, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(themeManager.surfacePrimary, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contextMenu {
             Button("分享已解密 IPA", systemImage: "square.and.arrow.up") {
                 FileActivityPresenter.shared.presentShare(fileURL: item.url)
