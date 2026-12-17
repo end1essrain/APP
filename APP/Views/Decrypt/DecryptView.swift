@@ -7,6 +7,7 @@ struct DecryptView: SwiftUI.View {
     @StateObject private var store = DecryptInboxStore.shared
 
     @State private var showImporter = false
+    @State private var originalIPAs: [URL] = []
     private let startsWithImporter: Bool
 
     init(startsWithImporter: Bool = false) {
@@ -28,11 +29,13 @@ struct DecryptView: SwiftUI.View {
 
             ScrollViewReader { proxy in
                 List {
-                    importSection
+                    if !originalIPAs.isEmpty {
+                        originalIPAsSection
+                    }
 
-                    if store.jobs.isEmpty {
+                    if store.jobs.isEmpty && originalIPAs.isEmpty {
                         emptySection
-                    } else {
+                    } else if !store.jobs.isEmpty {
                         jobsSection
                     }
                 }
@@ -52,6 +55,14 @@ struct DecryptView: SwiftUI.View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 HStack(spacing: 16) {
+                    Button {
+                        showImporter = true
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.system(size: 17, weight: .semibold))
+                    }
+                    .accessibilityLabel("decrypt_import".localized)
+
                     if store.readyCount > 0 {
                         Button {
                             store.startAll()
@@ -141,6 +152,7 @@ struct DecryptView: SwiftUI.View {
         }
         .onAppear {
             store.reload()
+            reloadOriginalIPAs()
             if startsWithImporter {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                     showImporter = true
@@ -149,52 +161,79 @@ struct DecryptView: SwiftUI.View {
         }
     }
 
-    private var importSection: some SwiftUI.View {
+    private var originalIPAsSection: some SwiftUI.View {
         Section {
-            Button {
-                showImporter = true
-            } label: {
-                HStack(alignment: .center, spacing: 12) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 11, style: .continuous)
-                            .fill(themeManager.accentColor.opacity(0.15))
-                        if store.isImporting {
-                            ProgressView()
-                                .scaleEffect(0.8)
-                                .tint(themeManager.accentColor)
-                        } else {
-                            Image(systemName: "square.and.arrow.down.on.square")
-                                .font(.system(size: 17, weight: .semibold))
+            ForEach(originalIPAs, id: \.path) { url in
+                let metadata = IPAMetadata.read(at: url)
+                Button {
+                    Task {
+                        let failures = await store.importIPAs(from: [url])
+                        if !failures.isEmpty { importFailures = failures }
+                    }
+                } label: {
+                    HStack(spacing: 10) {
+                        Group {
+                            if let data = metadata?.iconPNG,
+                               let image = AppImageDownsampler.downsampledImage(from: data, maxPixel: 96) {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .aspectRatio(contentMode: .fit)
+                            } else {
+                                Image(systemName: "doc.zipper")
+                                    .font(.system(size: 18, weight: .semibold))
+                                    .foregroundStyle(themeManager.accentColor)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .background(themeManager.accentColor.opacity(0.12))
+                            }
+                        }
+                        .frame(width: 40, height: 40)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(metadata?.appName ?? url.deletingPathExtension().lastPathComponent)
+                                .font(.app(size: 14, weight: .semibold))
+                                .foregroundStyle(themeManager.textPrimary)
+                                .lineLimit(1)
+                            Text([metadata?.version, metadata?.bundleIdentifier]
+                                .compactMap { $0 }
+                                .filter { !$0.isEmpty }
+                                .joined(separator: " · "))
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(themeManager.textSecondary)
+                                .lineLimit(1)
+                            Text("original_ipa_unencrypted".localized)
+                                .font(.app(size: 10, weight: .medium))
                                 .foregroundStyle(themeManager.accentColor)
                         }
-                    }
-                    .frame(width: 42, height: 42)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(store.isImporting ? "decrypt_importing".localized : "decrypt_import".localized)
-                            .font(.app(size: 15, weight: .semibold))
-                            .foregroundStyle(themeManager.textPrimary)
-                        Text("decrypt_import_hint".localized)
-                            .font(.app(size: 11))
-                            .foregroundStyle(themeManager.textSecondary)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        Image(systemName: "arrow.down.circle")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(themeManager.accentColor)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.tertiary)
+                    .padding(.vertical, 5)
+                    .contentShape(Rectangle())
                 }
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain, sound: .tap)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
-            .buttonStyle(.plain, sound: .tap)
-            .disabled(store.isImporting)
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 2, trailing: 16))
+        } header: {
+            Text("original_ipa_title".localized)
         }
+    }
+
+    private func reloadOriginalIPAs() {
+        let downloads = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Downloads", isDirectory: true)
+        let urls = (try? FileManager.default.contentsOfDirectory(
+            at: downloads,
+            includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        )) ?? []
+        originalIPAs = urls
+            .filter { $0.pathExtension.lowercased() == "ipa" }
+            .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
     }
 
     private var emptySection: some SwiftUI.View {
@@ -279,7 +318,7 @@ private struct DecryptJobCard: SwiftUI.View {
     let onLog: () -> Void
     var isFocused: Bool = false
 
-    @State private var isConsoleCollapsed = false
+    @State private var isConsoleCollapsed = true
     @State private var isGenieEmerging = false
     @State private var didStartGenieEmerge = false
 
