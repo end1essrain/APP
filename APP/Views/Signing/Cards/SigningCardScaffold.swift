@@ -149,6 +149,8 @@ struct SigningEmptyRow: SwiftUI.View {
                 Text(actionTitle)
                     .font(.app(size: 10, weight: .semibold))
                     .foregroundStyle(themeManager.accentForeground)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(themeManager.textTertiary)
