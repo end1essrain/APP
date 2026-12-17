@@ -65,12 +65,18 @@ struct SigningIPAPickerSheet: View {
                 onImportFile()
                 dismiss()
             } label: {
-                Label("sign_from_files".localized, systemImage: "doc.badge.plus")
-                    .font(.app(size: 11, weight: .semibold))
+                HStack(spacing: 7) {
+                    Spacer(minLength: 0)
+                    Label("sign_from_files".localized, systemImage: "doc.badge.plus")
+                        .font(.app(size: 11, weight: .semibold))
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.borderedProminent)
             .tint(themeManager.accentColor)
-            .frame(maxWidth: .infinity, alignment: .center)
+            .frame(maxWidth: .infinity)
             .multilineTextAlignment(.center)
             .contentShape(Rectangle())
         }
