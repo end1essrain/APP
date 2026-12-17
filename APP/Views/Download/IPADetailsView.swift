@@ -127,6 +127,11 @@ struct IPADetailsView: View {
     let appName: String
     var storeIconURL: URL? = nil
     var embedsInNavigationStack: Bool = true
+    var isDecryptedFile: Bool = false
+    var hasDecryptedOutput: Bool = false
+    var onDecrypt: (() -> Void)? = nil
+    var onViewDecryptedResult: (() -> Void)? = nil
+    var onReDecrypt: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(ThemeManager.self) var themeManager
@@ -239,6 +244,8 @@ struct IPADetailsView: View {
     private func content(_ details: IPADetails) -> some View {
         List {
             headerSection(details)
+            packageActionsSection
+            packageIdentitySection(details)
             basicsSection(details)
             if details.encryptedCount > 0 || details.hasSCInfo {
                 encryptionSection(details)
@@ -256,6 +263,73 @@ struct IPADetailsView: View {
         .listStyle(.insetGrouped)
 .listRowBackground(Color.clear)
 .glassListBackground()
+    }
+
+    // Mirrors iPadn's PackageSourceDetailView primary actions while keeping
+    // this app's existing IPAInspector detail analysis.
+    @ViewBuilder
+    private var packageActionsSection: some View {
+        Section {
+            if isDecryptedFile {
+                Label("已解密 IPA", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.green)
+                if let onViewDecryptedResult {
+                    Button {
+                        onViewDecryptedResult()
+                    } label: {
+                        Label("查看解密结果", systemImage: "doc.text.magnifyingglass")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(themeManager.accentColor)
+                }
+            } else if hasDecryptedOutput {
+                Label("已生成解密产物", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.green)
+                if let onViewDecryptedResult {
+                    Button {
+                        onViewDecryptedResult()
+                    } label: {
+                        Label("查看解密结果", systemImage: "doc.text.magnifyingglass")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(themeManager.accentColor)
+                }
+                if let onReDecrypt {
+                    Button("重新解密", systemImage: "arrow.clockwise") {
+                        onReDecrypt()
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            } else if let onDecrypt {
+                Button {
+                    onDecrypt()
+                } label: {
+                    Label("解密 IPA", systemImage: "lock.open")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(themeManager.accentColor)
+            }
+        }
+    }
+
+    private func packageIdentitySection(_ details: IPADetails) -> some View {
+        Section("安装包信息") {
+            infoRow("应用名称", details.name)
+            infoRow("Bundle ID", details.bundleIdentifier, mono: true)
+            infoRow("版本", details.version)
+            infoRow("构建号", details.buildNumber)
+            infoRow("最低系统", details.minimumOS)
+            infoRow("架构", details.architectures.joined(separator: " · "))
+            if details.ipaSize > 0 { infoRow("IPA 大小", bytes(details.ipaSize)) }
+            infoRow("解包大小", bytes(details.totalSize))
+            infoRow("文件数量", "\(details.fileCount)")
+            infoRow("可执行文件", "\(details.binaryCount)")
+        }
     }
 
     private func headerSection(_ details: IPADetails) -> some View {
