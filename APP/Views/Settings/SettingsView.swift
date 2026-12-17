@@ -254,7 +254,7 @@ extension SettingsView {
 
     private var versionFooter: some View {
         VStack(spacing: 4) {
-            Text("APP")
+            Text("Xsign")
                 .font(.app(size: 12, weight: .semibold))
                 .tracking(1.6)
                 .foregroundStyle(themeManager.textTertiary)
