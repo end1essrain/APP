@@ -98,7 +98,17 @@ struct AppPackageView: View {
                 hasDecryptedOutput: hasOutput,
                 onDecrypt: destination.isDecrypted ? nil : { decrypt(destination.url) },
                 onViewDecryptedResult: relatedJob == nil ? nil : { consoleJob = relatedJob },
-                onReDecrypt: destination.isDecrypted ? nil : { reDecrypt(destination.url) }
+                onReDecrypt: destination.isDecrypted ? nil : { reDecrypt(destination.url) },
+                onRecheck: destination.isDecrypted ? nil : { recheck(destination.url) },
+                onDelete: {
+                    if destination.isDecrypted {
+                        if let item = decryptedFiles.first(where: { $0.url.standardizedFileURL == destination.url.standardizedFileURL }) {
+                            pendingDeleteDecrypted = item
+                        }
+                    } else {
+                        pendingDeleteURL = destination.url
+                    }
+                }
             )
             .environment(themeManager)
         }
