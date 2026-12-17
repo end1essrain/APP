@@ -16,6 +16,7 @@ struct AppPackageView: View {
     @State private var importFailures: [String] = []
     @State private var shareItem: ShareFile?
     @State private var recheckMessage: String?
+    @State private var pendingDeleteURL: URL?
 
     private var documentsURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -119,6 +120,22 @@ struct AppPackageView: View {
             Button("好", role: .cancel) { recheckMessage = nil }
         } message: {
             Text(recheckMessage ?? "")
+        }
+        .confirmationDialog(
+            "删除原始 IPA？",
+            isPresented: Binding(
+                get: { pendingDeleteURL != nil },
+                set: { if !$0 { pendingDeleteURL = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("删除原始 IPA", role: .destructive) {
+                if let url = pendingDeleteURL { performDeleteOriginal(url) }
+                pendingDeleteURL = nil
+            }
+            Button("取消", role: .cancel) { pendingDeleteURL = nil }
+        } message: {
+            Text(pendingDeleteURL?.lastPathComponent ?? "")
         }
         .task { await refreshFiles() }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("DecryptedFilesChanged"))) { _ in
@@ -242,7 +259,7 @@ struct AppPackageView: View {
                 recheck(url)
             }
             Button("删除原始 IPA", systemImage: "trash", role: .destructive) {
-                deleteOriginal(url)
+                pendingDeleteURL = url
             }
             .disabled(job?.state == .running)
         }
@@ -308,8 +325,16 @@ struct AppPackageView: View {
     }
 
     private func decrypt(_ url: URL) {
-        if let job = decryptStore.jobs.first(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) {
-            decryptStore.start(job)
+        let metadata = IPAMetadata.read(at: url)
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        let existingJob = decryptStore.jobs.first { job in
+            job.url.standardizedFileURL == url.standardizedFileURL ||
+            (job.metadata.bundleIdentifier == metadata?.bundleIdentifier &&
+             job.metadata.version == metadata?.version &&
+             job.size == size)
+        }
+        if let existingJob {
+            decryptStore.start(existingJob)
         } else {
             Task {
                 let failures = await decryptStore.importIPAs(from: [url])
@@ -328,7 +353,7 @@ struct AppPackageView: View {
         Task { await refreshFiles() }
     }
 
-    private func deleteOriginal(_ url: URL) {
+    private func performDeleteOriginal(_ url: URL) {
         if let job = decryptStore.jobs.first(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) {
             decryptStore.remove(job)
         } else {
