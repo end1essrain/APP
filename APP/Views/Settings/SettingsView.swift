@@ -1378,28 +1378,6 @@ extension SettingsView {
         }
     }
 
-    private var sourceBrowserRow: some View {
-        NavigationLink(destination: SourceBrowserView()) {
-            HStack(spacing: 12) {
-                SettingsIconBadge(systemName: "chevron.left.forwardslash.chevron.right", tint: themeManager.accentForeground)
-
-                Text("source_browser".localized)
-                    .font(.app(size: 16))
-                    .foregroundStyle(themeManager.textPrimary)
-
-                Spacer()
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(themeManager.textTertiary)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(SettingsRowPressStyle(sound: .tick))
-    }
-
     private var languageRow: some View {
         Menu {
             Picker("language".localized, selection: languageSelection) {
@@ -1836,16 +1814,11 @@ extension SettingsView {
                 }
             }
         case .about:
-                        settingsSection("about") {
-                            VStack(spacing: 10) {
-                                card {
-                                    updateRow
-                                }
-                                card {
-                                    sourceBrowserRow
-                                }
-                            }
-                        }
+            settingsSection("about") {
+                card {
+                    updateRow
+                }
+            }
         }
     }
 
