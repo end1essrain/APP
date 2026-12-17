@@ -1921,6 +1921,21 @@ extension UnifiedDownloadManager {
 
     func syncDownloadStatus() {
         Task { @MainActor in
+            // A completed App Store download whose IPA has been removed from
+            // Original IPA must not remain as a stale card on the Downloads page.
+            let staleCompletedDownloads = downloadRequests.filter { request in
+                request.runtime.status == .completed &&
+                !request.package.isTestFlight &&
+                request.localFilePath != nil &&
+                !FileManager.default.fileExists(atPath: request.localFilePath!)
+            }
+            for request in staleCompletedDownloads {
+                deleteDownload(request: request)
+            }
+            if !staleCompletedDownloads.isEmpty {
+                saveDownloadTasks()
+            }
+
             let activeIds = await downloadManager.activeDownloadIds
 
             for request in downloadRequests {
