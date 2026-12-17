@@ -134,41 +134,42 @@ struct AppPackageView: View {
             Text(recheckMessage ?? "")
         }
         .confirmationDialog(
-            "删除已解密 IPA？",
+            pendingDeleteDecrypted == nil ? "删除原始 IPA？" : "删除已解密 IPA？",
             isPresented: Binding(
-                get: { pendingDeleteDecrypted != nil },
-                set: { if !$0 { pendingDeleteDecrypted = nil } }
+                get: { pendingDeleteURL != nil || pendingDeleteDecrypted != nil },
+                set: {
+                    if !$0 {
+                        pendingDeleteURL = nil
+                        pendingDeleteDecrypted = nil
+                    }
+                }
             ),
             titleVisibility: .visible
         ) {
-            Button("删除已解密 IPA", role: .destructive) {
+            Button(
+                pendingDeleteDecrypted == nil ? "删除原始 IPA" : "删除已解密 IPA",
+                role: .destructive
+            ) {
                 if let item = pendingDeleteDecrypted {
                     try? FileManager.default.removeItem(at: item.url)
-                    DecryptArtifactIndex.remove(outputName: item.url.lastPathComponent, in: DecryptedFilesView.folderURL)
+                    DecryptArtifactIndex.remove(
+                        outputName: item.url.lastPathComponent,
+                        in: DecryptedFilesView.folderURL
+                    )
                     NotificationCenter.default.post(name: NSNotification.Name("DecryptedFilesChanged"), object: nil)
+                } else if let url = pendingDeleteURL {
+                    performDeleteOriginal(url)
                 }
+                pendingDeleteURL = nil
                 pendingDeleteDecrypted = nil
                 Task { await refreshFiles() }
             }
-            Button("取消", role: .cancel) { pendingDeleteDecrypted = nil }
-        } message: {
-            Text(pendingDeleteDecrypted?.url.lastPathComponent ?? "")
-        }
-        .confirmationDialog(
-            "删除原始 IPA？",
-            isPresented: Binding(
-                get: { pendingDeleteURL != nil },
-                set: { if !$0 { pendingDeleteURL = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button("删除原始 IPA", role: .destructive) {
-                if let url = pendingDeleteURL { performDeleteOriginal(url) }
+            Button("取消", role: .cancel) {
                 pendingDeleteURL = nil
+                pendingDeleteDecrypted = nil
             }
-            Button("取消", role: .cancel) { pendingDeleteURL = nil }
         } message: {
-            Text(pendingDeleteURL?.lastPathComponent ?? "")
+            Text(pendingDeleteDecrypted?.url.lastPathComponent ?? pendingDeleteURL?.lastPathComponent ?? "")
         }
         .task { await refreshFiles() }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("DecryptedFilesChanged"))) { _ in
