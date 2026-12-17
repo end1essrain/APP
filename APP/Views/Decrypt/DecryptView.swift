@@ -7,6 +7,11 @@ struct DecryptView: SwiftUI.View {
     @StateObject private var store = DecryptInboxStore.shared
 
     @State private var showImporter = false
+    private let startsWithImporter: Bool
+
+    init(startsWithImporter: Bool = false) {
+        self.startsWithImporter = startsWithImporter
+    }
     @State private var showDecryptedFiles = false
     @State private var shareItem: ShareFile?
     @State private var importFailures: [String] = []
@@ -134,7 +139,14 @@ struct DecryptView: SwiftUI.View {
         } message: {
             Text(store.failureAlert ?? "")
         }
-        .onAppear { store.reload() }
+        .onAppear {
+            store.reload()
+            if startsWithImporter {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    showImporter = true
+                }
+            }
+        }
     }
 
     private var importSection: some SwiftUI.View {
@@ -583,5 +595,125 @@ private struct DecryptJobCard: SwiftUI.View {
             .overlay(Capsule().strokeBorder(color.opacity(0.25), lineWidth: 0.5))
         }
         .buttonStyle(.plain, sound: .press)
+    }
+}
+
+
+private enum AppPackageDestination: Identifiable {
+    case decrypt(importImmediately: Bool)
+    case decryptedFiles
+
+    var id: String {
+        switch self {
+        case .decrypt(let importImmediately): return importImmediately ? "import-ipa" : "decrypt"
+        case .decryptedFiles: return "decrypted-files"
+        }
+    }
+}
+
+struct AppPackageView: SwiftUI.View {
+    @Environment(ThemeManager.self) private var themeManager
+    @EnvironmentObject private var tabBarStyleManager: TabBarStyleManager
+    @State private var destination: AppPackageDestination?
+
+    var body: some SwiftUI.View {
+        ZStack {
+            LiquidGlassBackdrop()
+                .environment(themeManager)
+                .ignoresSafeArea()
+
+            ScrollView {
+                VStack(spacing: 14) {
+                    packageAction(
+                        title: "decrypt_import".localized,
+                        subtitle: "app_package_import_desc".localized,
+                        icon: "square.and.arrow.down.on.square",
+                        tint: themeManager.accentColor
+                    ) {
+                        destination = .decrypt(importImmediately: true)
+                    }
+
+                    packageAction(
+                        title: "tab_decrypt".localized,
+                        subtitle: "app_package_decrypt_desc".localized,
+                        icon: "lock.open.fill",
+                        tint: themeManager.accentColor
+                    ) {
+                        destination = .decrypt(importImmediately: false)
+                    }
+
+                    packageAction(
+                        title: "decrypted_files_title".localized,
+                        subtitle: "app_package_files_desc".localized,
+                        icon: "folder.fill",
+                        tint: .green
+                    ) {
+                        destination = .decryptedFiles
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 18)
+                .padding(.bottom, 28)
+            }
+        }
+        .navigationTitle("tab_packages".localized)
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $destination) { item in
+            switch item {
+            case .decrypt(let importImmediately):
+                NavigationStack {
+                    DecryptView(startsWithImporter: importImmediately)
+                        .environment(themeManager)
+                        .environmentObject(tabBarStyleManager)
+                }
+            case .decryptedFiles:
+                DecryptedFilesView()
+                    .environment(themeManager)
+            }
+        }
+    }
+
+    private func packageAction(
+        title: String,
+        subtitle: String,
+        icon: String,
+        tint: Color,
+        action: @escaping () -> Void
+    ) -> some SwiftUI.View {
+        Button {
+            SoundEffects.play(.tap)
+            action()
+        } label: {
+            HStack(spacing: 13) {
+                Image(systemName: icon)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 48, height: 48)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(tint.opacity(0.13))
+                    )
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.app(size: 15, weight: .semibold))
+                        .foregroundStyle(themeManager.textPrimary)
+                    Text(subtitle)
+                        .font(.app(size: 11))
+                        .foregroundStyle(themeManager.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 4)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(themeManager.textSecondary.opacity(0.65))
+            }
+            .padding(14)
+            .themedGlassCard(cornerRadius: AppCorner.r(18))
+            .contentShape(RoundedRectangle(cornerRadius: AppCorner.r(18), style: .continuous))
+        }
+        .buttonStyle(.plain, sound: .tap)
     }
 }
