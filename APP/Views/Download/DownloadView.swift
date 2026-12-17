@@ -1416,6 +1416,13 @@ struct DownloadCardView: SwiftUI.View {
                 startGenieEmerge(attempts: 4)
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("InstallDownloadedRequest"))) { notification in
+            guard let requestedID = notification.object as? UUID,
+                  requestedID == request.id,
+                  request.runtime.status == .completed,
+                  !isInstalling else { return }
+            startInstallation(for: request)
+        }
         .onChange(of: request.localFilePath) { 
             fileSizeText = request.localFilePath.flatMap { getFileSize(path: $0) }
         }
