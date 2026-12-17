@@ -201,8 +201,25 @@ struct PurchasedView: View {
     }
 
     private func download(_ app: OwnedApp) {
+        let manager = UnifiedDownloadManager.shared
+        if let completed = manager.downloadRequests.first(where: { request in
+            request.bundleIdentifier == app.bundleID &&
+            request.runtime.status == .completed &&
+            !request.package.isTestFlight &&
+            request.localFilePath.map { FileManager.default.fileExists(atPath: $0) } == true
+        }) {
+            TabRouter.shared.select(.downloads)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+                NotificationCenter.default.post(
+                    name: NSNotification.Name("InstallDownloadedRequest"),
+                    object: completed.id
+                )
+            }
+            return
+        }
+
         guard let idInt = Int(app.id) else { return }
-        let downloadId = UnifiedDownloadManager.shared.addDownload(
+        let downloadId = manager.addDownload(
             bundleIdentifier: app.bundleID,
             name: app.name,
             version: app.version.isEmpty ? "latest" : app.version,
@@ -210,7 +227,7 @@ struct PurchasedView: View {
             iconURL: app.iconURL?.absoluteString,
             versionId: nil
         )
-        if let request = UnifiedDownloadManager.shared.downloadRequests.first(where: { $0.id == downloadId }) {
+        if let request = manager.downloadRequests.first(where: { $0.id == downloadId }) {
             SoundEffects.play(.charge)
             UnifiedDownloadManager.shared.startDownload(for: request)
         }
