@@ -1041,11 +1041,46 @@ struct SearchView: SwiftUI.View {
 
     var emptyStateView: some SwiftUI.View {
         VStack(spacing: 24) {
-            Image("AppLogo")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 120, height: 120)
-                .cornerRadius(24)
+            ZStack {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [themeManager.accentColor.opacity(0.16), .clear],
+                            center: .center,
+                            startRadius: 8,
+                            endRadius: 68
+                        )
+                    )
+                    .frame(width: 136, height: 136)
+
+                Circle()
+                    .strokeBorder(
+                        AngularGradient(
+                            colors: [
+                                themeManager.accentColor.opacity(0),
+                                themeManager.accentColor.opacity(0.55),
+                                themeManager.accentColor.opacity(0)
+                            ],
+                            center: .center
+                        ),
+                        lineWidth: 1.2
+                    )
+                    .frame(width: 132, height: 132)
+
+                Circle()
+                    .strokeBorder(themeManager.accentColor.opacity(0.10), lineWidth: 0.8)
+                    .frame(width: 104, height: 104)
+
+                Image(systemName: "arrow.down.app.fill")
+                    .font(.system(size: 44, weight: .regular))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [themeManager.accentColor, themeManager.accentColor.opacity(0.65)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+            }
             VStack(spacing: 8) {
                 Text("app_downgrade".localized)
                     .font(.app(.title))
