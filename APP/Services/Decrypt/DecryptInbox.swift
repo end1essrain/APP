@@ -56,9 +56,57 @@ struct IPAMetadata {
         else { return nil }
 
         let bundleIdentifier = info["CFBundleIdentifier"] as? String ?? ""
-        let name = (info["CFBundleDisplayName"] as? String)
+        let fallbackName = (info["CFBundleDisplayName"] as? String)
             ?? (info["CFBundleName"] as? String)
             ?? url.deletingPathExtension().lastPathComponent
+
+        // Prefer the App Store display name, then the localized bundle name.
+        // Some IPAs have CFBundleName set to the bundle identifier.
+        var name = ""
+        if let metadataEntry = reader.entries.first(where: { $0.filename == "iTunesMetadata.plist" }),
+           let data = reader.data(for: metadataEntry),
+           let metadata = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+           let itemName = metadata["itemName"] as? String,
+           !itemName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            name = itemName.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        if name.isEmpty || name == bundleIdentifier {
+            var languageCandidates: [String] = []
+            for preferred in Locale.preferredLanguages {
+                let normalized = preferred.replacingOccurrences(of: "_", with: "-")
+                let parts = normalized.split(separator: "-").map(String.init)
+                languageCandidates.append(normalized)
+                if let language = parts.first { languageCandidates.append(language) }
+                if languageCandidates.count > 12 { break }
+            }
+            languageCandidates.append(contentsOf: ["zh-Hans", "zh-Hant", "en"])
+            var seenLanguages = Set<String>()
+            for language in languageCandidates where seenLanguages.insert(language.lowercased()).inserted {
+                let filename = "Payload/\(infoEntry.filename.split(separator: "/")[1])/\(language).lproj/InfoPlist.strings"
+                guard let entry = reader.entries.first(where: { $0.filename == filename }),
+                      let data = reader.data(for: entry) else { continue }
+                var localized: String?
+                if let values = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
+                    localized = (values["CFBundleDisplayName"] as? String) ?? (values["CFBundleName"] as? String)
+                } else if let text = String(data: data, encoding: .utf8),
+                          let regex = try? NSRegularExpression(pattern: #"\"(?:CFBundleDisplayName|CFBundleName)\"\\s*=\\s*\"([^\"]+)\"\\s*;"#),
+                          let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+                          let range = Range(match.range(at: 1), in: text) {
+                    localized = String(text[range])
+                }
+                if let localized, !localized.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    name = localized.trimmingCharacters(in: .whitespacesAndNewlines)
+                    break
+                }
+            }
+        }
+        if name.isEmpty || name == bundleIdentifier {
+            name = fallbackName.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if name.isEmpty || name == bundleIdentifier {
+            name = url.deletingPathExtension().lastPathComponent
+        }
         let version = (info["CFBundleShortVersionString"] as? String)
             ?? (info["CFBundleVersion"] as? String)
             ?? ""
