@@ -312,6 +312,7 @@ struct SearchView: SwiftUI.View {
     @State var showLoginSheet = false
     @State var showAccountSheet = false
     @State private var showPurchasedSheet = false
+    @State private var showTestFlightSheet = false
     @State var showDirectSheet = false
     @State var directInput = ""
 
@@ -402,6 +403,13 @@ struct SearchView: SwiftUI.View {
                         }
                 }
                 .navigationViewStyle(.stack)
+            }
+            .sheet(isPresented: $showTestFlightSheet) {
+                NavigationStack {
+                    TestFlightDownloadView(showsCloseButton: true, showsNavigationStack: false)
+                        .environment(themeManager)
+                }
+                .environmentObject(appStore)
             }
             .sheet(isPresented: $showAccountSheet) {
                 AccountSheetView()
@@ -611,9 +619,9 @@ struct SearchView: SwiftUI.View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("tab_purchased".localized)
 
-                NavigationLink {
-                    TestFlightDownloadView(showsCloseButton: false, showsNavigationStack: false)
-                        .environment(themeManager)
+                Button {
+                    SoundEffects.play(.swish)
+                    showTestFlightSheet = true
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "paperplane.fill")
@@ -627,6 +635,7 @@ struct SearchView: SwiftUI.View {
                     .padding(.horizontal, 9)
                     .padding(.vertical, 8)
                     .liquidGlassCapsule()
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("TestFlight")
