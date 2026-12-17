@@ -132,6 +132,8 @@ struct IPADetailsView: View {
     var onDecrypt: (() -> Void)? = nil
     var onViewDecryptedResult: (() -> Void)? = nil
     var onReDecrypt: (() -> Void)? = nil
+    var onRecheck: (() -> Void)? = nil
+    var onDelete: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(ThemeManager.self) var themeManager
@@ -179,6 +181,28 @@ struct IPADetailsView: View {
                         )
                     } label: {
                         Label("share".localized, systemImage: "square.and.arrow.up")
+                    }
+
+                    if let onRecheck {
+                        Button {
+                            onRecheck()
+                        } label: {
+                            Label("重新检查", systemImage: "arrow.clockwise")
+                        }
+                    }
+                    if let onReDecrypt {
+                        Button {
+                            onReDecrypt()
+                        } label: {
+                            Label("重新解密", systemImage: "lock.open")
+                        }
+                    }
+                    if let onDelete {
+                        Button(role: .destructive) {
+                            onDelete()
+                        } label: {
+                            Label("删除 IPA", systemImage: "trash")
+                        }
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
@@ -324,6 +348,7 @@ struct IPADetailsView: View {
             infoRow("版本", details.version)
             infoRow("构建号", details.buildNumber)
             infoRow("最低系统", details.minimumOS)
+            infoRow("适用设备", details.deviceFamilies.joined(separator: " · "))
             infoRow("架构", details.architectures.joined(separator: " · "))
             if details.ipaSize > 0 { infoRow("IPA 大小", bytes(details.ipaSize)) }
             infoRow("解包大小", bytes(details.totalSize))
