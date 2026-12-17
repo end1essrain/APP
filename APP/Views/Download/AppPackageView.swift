@@ -1,12 +1,6 @@
 import SwiftUI
 import UIKit
 
-private struct PackageDetailSelection: Identifiable {
-    let id = UUID()
-    let url: URL
-    let name: String
-}
-
 /// Unified package library: all source IPAs live under Original IPA, while
 /// decrypted artifacts are shown separately. The dedicated Decrypt tab is
 /// intentionally not part of this screen.
@@ -24,7 +18,6 @@ struct AppPackageView: View {
     @State private var recheckMessage: String?
     @State private var pendingDeleteURL: URL?
     @State private var pendingDeleteDecrypted: DecryptedFileItem?
-    @State private var selectedDetail: PackageDetailSelection?
     @State private var consoleJob: DecryptJob?
 
     private var documentsURL: URL {
@@ -113,10 +106,6 @@ struct AppPackageView: View {
         }
         .sheet(item: $shareItem) { item in
             ActivityView(items: [item.url])
-        }
-        .sheet(item: $selectedDetail) { detail in
-            IPADetailsView(ipaURL: detail.url, appName: detail.name)
-                .environment(themeManager)
         }
         .sheet(item: $consoleJob) { job in
             PackageDecryptConsoleSheet(
@@ -273,35 +262,42 @@ struct AppPackageView: View {
             ? "已解密"
             : (job?.state == .running ? "解密中" : (job?.state == .failed ? "解密失败" : "原始 IPA"))
 
-        return HStack(spacing: 12) {
-            packageIcon(metadata?.iconPNG)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(name)
-                    .font(.app(size: 16, weight: .semibold))
-                    .foregroundStyle(themeManager.textPrimary)
-                    .lineLimit(1)
-                Text([version.isEmpty ? "" : "v\(version)", size].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.app(size: 13))
-                    .foregroundStyle(themeManager.textSecondary)
-                    .lineLimit(1)
-                HStack(spacing: 4) {
-                    Image(systemName: job?.state == .completed ? "checkmark.circle.fill" : "lock.fill")
-                    Text(status)
+        return NavigationLink {
+            IPADetailsView(
+                ipaURL: url,
+                appName: name,
+                embedsInNavigationStack: false
+            )
+            .environment(themeManager)
+        } label: {
+            HStack(spacing: 12) {
+                packageIcon(metadata?.iconPNG)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(name)
+                        .font(.app(size: 16, weight: .semibold))
+                        .foregroundStyle(themeManager.textPrimary)
+                        .lineLimit(1)
+                    Text([version.isEmpty ? "" : "v\(version)", size].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.app(size: 13))
+                        .foregroundStyle(themeManager.textSecondary)
+                        .lineLimit(1)
+                    HStack(spacing: 4) {
+                        Image(systemName: job?.state == .completed ? "checkmark.circle.fill" : "lock.fill")
+                        Text(status)
+                    }
+                    .font(.app(size: 12))
+                    .foregroundStyle(job?.state == .completed ? .green : themeManager.textSecondary)
                 }
-                .font(.app(size: 12))
-                .foregroundStyle(job?.state == .completed ? .green : themeManager.textSecondary)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.tertiary)
             }
-            Spacer(minLength: 4)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.tertiary)
+            .padding(14)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
-        .padding(14)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .onTapGesture {
-            selectedDetail = PackageDetailSelection(url: url, name: name)
-        }
+        .buttonStyle(.plain)
         .contextMenu {
             Button("解密 IPA", systemImage: "lock.open") { decrypt(url) }
                 .disabled(job?.state == .running)
