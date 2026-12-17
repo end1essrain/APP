@@ -7,7 +7,6 @@ enum TabEnum: String, CaseIterable, Hashable, Identifiable {
     case settings
     case downloads
     case testflight
-    case sign
     case search
 
     var title: String {
@@ -15,7 +14,6 @@ enum TabEnum: String, CaseIterable, Hashable, Identifiable {
         case .settings:  return "tab_settings".localized
         case .downloads:  return "tab_downloads".localized
         case .testflight: return "tab_testflight_short".localized
-        case .sign:       return "tab_sign".localized
         case .search:     return "tab_search".localized
         }
     }
@@ -25,7 +23,6 @@ enum TabEnum: String, CaseIterable, Hashable, Identifiable {
         case .settings:  return "gearshape.fill"
         case .downloads:  return "arrow.down.circle.fill"
         case .testflight: return "paperplane.fill"
-        case .sign:       return "signature"
         case .search:     return "magnifyingglass.circle.fill"
         }
     }
@@ -47,12 +44,6 @@ enum TabEnum: String, CaseIterable, Hashable, Identifiable {
             NavigationStack {
                 TestFlightDownloadView(showsCloseButton: false, showsNavigationStack: false)
                     .environment(themeManager)
-            }
-        case .sign:
-            NavigationStack {
-                SignView()
-                    .environment(themeManager)
-                    .environmentObject(tabBarStyleManager)
             }
         case .search:
             SearchView()
@@ -115,12 +106,8 @@ struct TabbarView: View {
         .onChange(of: router.requested) { _, newValue in
             guard let newValue else { return }
             router.requested = nil
-            if newValue == .sign {
+            withAnimation(.spring(response: 0.18, dampingFraction: 0.65)) {
                 selectedTab = newValue
-            } else {
-                withAnimation(.spring(response: 0.18, dampingFraction: 0.65)) {
-                    selectedTab = newValue
-                }
             }
         }
         .onChange(of: themeManager.accentColor) {
@@ -183,7 +170,7 @@ struct TabbarView: View {
                 Label(TabEnum.search.title, systemImage: TabEnum.search.icon)
             }
         }
-        .animation(selectedTab == .sign ? nil : .easeInOut(duration: 0.14), value: selectedTab)
+        .animation(.easeInOut(duration: 0.14), value: selectedTab)
     }
 
     @ViewBuilder
@@ -201,7 +188,7 @@ struct TabbarView: View {
                     .tag(tab)
             }
         }
-        .animation(selectedTab == .sign ? nil : .easeInOut(duration: 0.14), value: selectedTab)
+        .animation(.easeInOut(duration: 0.14), value: selectedTab)
     }
 
     private var floatingCardTabView: some View {
@@ -242,12 +229,8 @@ struct TabbarView: View {
             SoundEffects.play(.tab)
         }
         InteractionTiming.perform {
-            if tab == .sign {
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.74)) {
                 selectedTab = tab
-            } else {
-                withAnimation(.spring(response: 0.2, dampingFraction: 0.74)) {
-                    selectedTab = tab
-                }
             }
         }
     }
