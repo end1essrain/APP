@@ -258,7 +258,11 @@ struct AppPackageView: View {
         let version = metadata?.version ?? ""
         let size = fileSize(url)
         let job = decryptJob(for: url)
-        let status = job?.state == .completed && job?.outputURL.map({ FileManager.default.fileExists(atPath: $0.path) }) == true
+        let hasDecryptedOutput: Bool = {
+            guard job?.state == .completed, let output = job?.outputURL else { return false }
+            return FileManager.default.fileExists(atPath: output.path)
+        }()
+        let status = hasDecryptedOutput
             ? "已解密"
             : (job?.state == .running ? "解密中" : (job?.state == .failed ? "解密失败" : "原始 IPA"))
 
@@ -282,11 +286,11 @@ struct AppPackageView: View {
                         .foregroundStyle(themeManager.textSecondary)
                         .lineLimit(1)
                     HStack(spacing: 4) {
-                        Image(systemName: job?.state == .completed ? "checkmark.circle.fill" : "lock.fill")
+                        Image(systemName: hasDecryptedOutput ? "checkmark.circle.fill" : "lock.fill")
                         Text(status)
                     }
                     .font(.app(size: 12))
-                    .foregroundStyle(job?.state == .completed ? .green : themeManager.textSecondary)
+                    .foregroundStyle(hasDecryptedOutput ? .green : themeManager.textSecondary)
                 }
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.right")
