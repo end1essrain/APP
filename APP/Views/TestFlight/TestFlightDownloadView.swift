@@ -94,12 +94,17 @@ struct TestFlightDownloadView: View {
                     Color.clear.frame(height: 8)
 
                     VStack(spacing: 16) {
-                        Image("AppLogo")
-                            .resizable()
-                            .scaledToFit()
+                        Image(systemName: "arrow.down.app.fill")
+                            .font(.system(size: 72, weight: .regular))
+                            .foregroundStyle(
+                                LinearGradient(
+                                    colors: [themeManager.accentColor, themeManager.accentColor.opacity(0.65)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
                             .frame(width: 100, height: 100)
-                            .cornerRadius(12)
-                            .shadow(color: Color.black.opacity(0.1), radius: 10, x: 0, y: 5)
+                            .shadow(color: themeManager.accentColor.opacity(0.22), radius: 10, x: 0, y: 5)
 
                         Text("TestFlight")
                             .font(.app(size: 34, weight: .bold))
