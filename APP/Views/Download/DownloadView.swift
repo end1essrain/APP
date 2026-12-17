@@ -1401,17 +1401,97 @@ struct DownloadView: SwiftUI.View {
     }
 
     private var emptyStateView: some SwiftUI.View {
-        VStack(spacing: 18) {
-            Image("AppLogo")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 100, height: 100)
-                .cornerRadius(24)
+        VStack(spacing: 22) {
+            ZStack {
+                Circle()
+                    .fill(
+                        RadialGradient(
+                            colors: [themeManager.accentColor.opacity(0.16), .clear],
+                            center: .center,
+                            startRadius: 8,
+                            endRadius: 68
+                        )
+                    )
+                    .frame(width: 136, height: 136)
 
-            Text("no_downloads".localized)
-                .font(.app(size: 20, weight: .semibold))
-                .foregroundColor(themeManager.textPrimary)
+                Circle()
+                    .strokeBorder(
+                        AngularGradient(
+                            colors: [
+                                themeManager.accentColor.opacity(0),
+                                themeManager.accentColor.opacity(0.55),
+                                themeManager.accentColor.opacity(0)
+                            ],
+                            center: .center
+                        ),
+                        lineWidth: 1.2
+                    )
+                    .frame(width: 132, height: 132)
+                    .rotationEffect(.degrees(animateCards ? 360 : 0))
+                    .animation(
+                        .linear(duration: 9).repeatForever(autoreverses: false),
+                        value: animateCards
+                    )
 
+                Circle()
+                    .strokeBorder(themeManager.accentColor.opacity(0.10), lineWidth: 0.8)
+                    .frame(width: 104, height: 104)
+
+                Image(systemName: "arrow.down.app.fill")
+                    .font(.system(size: 44, weight: .regular))
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [themeManager.accentColor, themeManager.accentColor.opacity(0.65)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .scaleEffect(animateCards ? 1.04 : 0.96)
+                    .animation(
+                        .easeInOut(duration: 2.4).repeatForever(autoreverses: true),
+                        value: animateCards
+                    )
+            }
+
+            VStack(spacing: 6) {
+                Text("no_downloads".localized)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundColor(themeManager.textPrimary)
+
+                Text("no_downloads_hint".localized)
+                    .font(.system(size: 13))
+                    .foregroundColor(themeManager.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 40)
+            }
+
+            Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                TabRouter.shared.select(.search)
+            } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("no_downloads_action".localized)
+                        .font(.system(size: 15, weight: .semibold))
+                }
+                .foregroundColor(.white)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 11)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [themeManager.accentColor, themeManager.accentColor.opacity(0.78)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                )
+                .shadow(color: themeManager.accentColor.opacity(themeManager.isDarkMode ? 0.45 : 0.28), radius: 14, x: 0, y: 6)
+            }
+            .buttonStyle(ScaleButtonStyle())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.vertical, 32)
