@@ -6,6 +6,7 @@ enum TabEnum: String, CaseIterable, Hashable, Identifiable {
 
     case settings
     case downloads
+    case packages
     case testflight
     case sign
     case search
@@ -14,6 +15,7 @@ enum TabEnum: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .settings:  return "tab_settings".localized
         case .downloads:  return "tab_downloads".localized
+        case .packages:   return "tab_packages".localized
         case .testflight: return "tab_testflight_short".localized
         case .sign:       return "tab_sign".localized
         case .search:     return "tab_search".localized
@@ -24,6 +26,7 @@ enum TabEnum: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .settings:  return "gearshape.fill"
         case .downloads:  return "arrow.down.circle.fill"
+        case .packages:   return "shippingbox.fill"
         case .testflight: return "paperplane.fill"
         case .sign:       return "signature"
         case .search:     return "magnifyingglass.circle.fill"
@@ -40,6 +43,12 @@ enum TabEnum: String, CaseIterable, Hashable, Identifiable {
         case .downloads:
             NavigationStack {
                 DownloadView()
+                    .environment(themeManager)
+                    .environmentObject(tabBarStyleManager)
+            }
+        case .packages:
+            NavigationStack {
+                AppPackageView()
                     .environment(themeManager)
                     .environmentObject(tabBarStyleManager)
             }
