@@ -1924,10 +1924,10 @@ extension UnifiedDownloadManager {
             // A completed App Store download whose IPA has been removed from
             // Original IPA must not remain as a stale card on the Downloads page.
             let staleCompletedDownloads = downloadRequests.filter { request in
-                request.runtime.status == .completed &&
-                !request.package.isTestFlight &&
-                request.localFilePath != nil &&
-                !FileManager.default.fileExists(atPath: request.localFilePath!)
+                guard request.runtime.status == .completed,
+                      !request.package.isTestFlight,
+                      let localFilePath = request.localFilePath else { return false }
+                return !FileManager.default.fileExists(atPath: localFilePath)
             }
             for request in staleCompletedDownloads {
                 deleteDownload(request: request)
