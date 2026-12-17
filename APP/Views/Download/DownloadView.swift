@@ -834,17 +834,11 @@ class SimpleHTTPServer: NSObject, @unchecked Sendable {
 
 enum DownloadSheet: Identifiable {
     case details(DownloadRequest)
-    case decryptedFiles
-    case decryptTool
 
     var id: String {
         switch self {
         case .details(let request):
             return "details-\(request.id.uuidString)"
-        case .decryptedFiles:
-            return "decrypted-files"
-        case .decryptTool:
-            return "decrypt-tool"
         }
     }
 }
@@ -855,9 +849,7 @@ struct DownloadView: SwiftUI.View {
     @State private var showSafariWebView = false
     @State private var safariURL: URL? = nil
     @State private var showThemeSelector = false
-    @State private var showFloatingDecryptMenu = false
     @State private var scrollTracker = ScrollVelocityTracker()
-    @State private var decryptedCount = 0
     @State private var activeSheet: DownloadSheet?
     @State private var pendingShare: URL?
     @State private var pendingDelete: DownloadRequest?
@@ -908,7 +900,6 @@ struct DownloadView: SwiftUI.View {
 
         .onAppear {
             vm.syncDownloadStatus()
-            refreshDecryptedCount()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
             handleAppEnteredBackground()
@@ -916,24 +907,13 @@ struct DownloadView: SwiftUI.View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             handleAppBecameActive()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("DecryptedFilesChanged"))) { _ in
-            refreshDecryptedCount()
-        }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("OpenDecryptTool"))) { _ in
-            activeSheet = .decryptTool
+            TabRouter.shared.select(.packages)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("CloseDecryptSheet"))) { _ in
             activeSheet = nil
         }
         .environmentObject(GlobalInstallationManager.shared)
-        .overlay {
-            if showFloatingDecryptMenu {
-                decryptFullScreenMenu
-            }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            decryptedFilesButton
-        }
         .sheet(item: $activeSheet, onDismiss: { handleSheetDismissed() }) { sheet in
             sheetContent(sheet)
         }
@@ -973,28 +953,10 @@ struct DownloadView: SwiftUI.View {
                 )
                 .environment(themeManager)
             }
-        case .decryptedFiles:
-            DecryptedFilesView()
-                .environment(themeManager)
-        case .decryptTool:
-            NavigationStack {
-                DecryptView()
-                    .environment(themeManager)
-                    .environmentObject(tabBarStyleManager)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button("close".localized) {
-                                activeSheet = nil
-                            }
-                        }
-                    }
-            }
         }
     }
 
     private func handleSheetDismissed() {
-        refreshDecryptedCount()
-
         guard let url = pendingShare else { return }
         pendingShare = nil
         showThemeSelector = false
@@ -1048,247 +1010,6 @@ struct DownloadView: SwiftUI.View {
             fileURL: url,
             subject: "share_ipa".localized
         )
-    }
-
-    private var decryptFullScreenMenu: some SwiftUI.View {
-        ZStack {
-            Color.black.opacity(0.3)
-                .ignoresSafeArea()
-                .onTapGesture {
-                    withAnimation(.spring(response: 0.24, dampingFraction: 0.78)) {
-                        showFloatingDecryptMenu = false
-                    }
-                }
-
-            VStack(spacing: 0) {
-                Spacer()
-
-                HStack(spacing: Spacing.xl) {
-                    decryptOptionCard(
-                        title: "decrypted_files_title".localized,
-                        badge: decryptedCount,
-                        preview: { decryptedFilesPreview },
-                        action: {
-                            showFloatingDecryptMenu = false
-                            activeSheet = .decryptedFiles
-                        }
-                    )
-
-                    decryptOptionCard(
-                        title: "tab_decrypt".localized,
-                        badge: 0,
-                        preview: { decryptToolPreview },
-                        action: {
-                            showFloatingDecryptMenu = false
-                            activeSheet = .decryptTool
-                        }
-                    )
-                }
-                .padding(.horizontal, Spacing.lg)
-                .padding(.bottom, 80)
-            }
-        }
-        .transition(.opacity)
-    }
-
-    private func decryptOptionCard<Preview: SwiftUI.View>(title: String, badge: Int,
-                                                          @ViewBuilder preview: () -> Preview,
-                                                          action: @escaping () -> Void) -> some SwiftUI.View {
-        Button {
-            SoundEffects.play(.tap)
-            InteractionTiming.perform { action() }
-        } label: {
-            ZStack(alignment: .topTrailing) {
-                VStack(spacing: 10) {
-                    preview()
-                        .frame(width: 88, height: 60)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [
-                                            themeManager.accentColor.opacity(0.16),
-                                            themeManager.accentColor.opacity(0.05)
-                                        ],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .strokeBorder(themeManager.accentColor.opacity(0.22), lineWidth: 1)
-                        )
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-
-                    Text(title)
-                        .font(.app(size: 12, weight: .semibold))
-                        .foregroundStyle(themeManager.textPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 14)
-                .frame(width: 112)
-                .background(
-                    RoundedRectangle(cornerRadius: AppCorner.r(20), style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [themeManager.surfacePrimary, themeManager.surfaceSecondary],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppCorner.r(20), style: .continuous)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [
-                                    themeManager.accentColor,
-                                    themeManager.accentColor.opacity(0.15)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 2
-                        )
-                )
-                .shadow(color: themeManager.accentColor.hdrGlow.opacity(0.35), radius: 14, x: 0, y: 8)
-
-                if badge > 0 {
-                    Text(badge > 99 ? "99+" : "\(badge)")
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 5)
-                        .frame(minWidth: 20, minHeight: 20)
-                        .background(
-                            Capsule()
-                                .fill(Color.red)
-                                .overlay(Capsule().strokeBorder(Color.white, lineWidth: 1.5))
-                        )
-                        .offset(x: 6, y: -6)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScaleButtonStyle(scale: 0.96))
-    }
-
-    private var decryptedFilesPreview: some SwiftUI.View {
-        ZStack(alignment: .bottomTrailing) {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(0..<3, id: \.self) { index in
-                    HStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(themeManager.accentColor.opacity(0.55))
-                            .frame(width: 11, height: 11)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Capsule()
-                                .fill(themeManager.hairline(0.30))
-                                .frame(width: 34 - CGFloat(index) * 7, height: 3)
-                            Capsule()
-                                .fill(themeManager.hairline(0.14))
-                                .frame(width: 24 - CGFloat(index) * 5, height: 2)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                }
-            }
-            .padding(.leading, 8)
-            .padding(.vertical, 7)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-
-            Image(systemName: "checkmark.seal.fill")
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(Color.green)
-                .background(Circle().fill(themeManager.backgroundPrimary).frame(width: 14, height: 14))
-                .padding(.trailing, 6)
-                .padding(.bottom, 5)
-        }
-    }
-
-    private var decryptToolPreview: some SwiftUI.View {
-        ZStack(alignment: .trailing) {
-            VStack(alignment: .leading, spacing: 4) {
-                ForEach(0..<4, id: \.self) { index in
-                    Capsule()
-                        .fill(themeManager.accentColor.opacity(index == 3 ? 0.16 : 0.30))
-                        .frame(width: index == 3 ? 26 : 40 - CGFloat(index) * 5, height: 3)
-                }
-            }
-            .padding(.leading, 9)
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            Image(systemName: "lock.open.fill")
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .background(
-                    Circle().fill(
-                        LinearGradient(
-                            colors: [
-                                themeManager.accentColor,
-                                themeManager.accentColor.opacity(0.65)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                )
-                .shadow(color: themeManager.accentColor.hdrGlow.opacity(0.45), radius: 6, x: 0, y: 2)
-                .padding(.trailing, 7)
-        }
-    }
-
-    private var decryptedFilesButton: some SwiftUI.View {
-        Button {
-            SoundEffects.play(.pop)
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.78)) {
-                showFloatingDecryptMenu.toggle()
-            }
-        } label: {
-            ZStack(alignment: .topTrailing) {
-                Image("XcodeIcon")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 54, height: 54)
-                    .shadow(color: Color.black.opacity(0.28), radius: 10, y: 4)
-
-                if decryptedCount > 0 {
-                    Text(decryptedCount > 99 ? "99+" : "\(decryptedCount)")
-                        .font(.system(size: 10, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 4)
-                        .frame(minWidth: 19, minHeight: 19)
-                        .background(
-                            Capsule()
-                                .fill(Color.red)
-                                .overlay(Capsule().strokeBorder(Color.white, lineWidth: 1.5))
-                        )
-                        .offset(x: 5, y: -5)
-                }
-            }
-        }
-        .buttonStyle(PressScaleButtonStyle(scale: 0.94))
-        .padding(.trailing, 18)
-        .padding(.bottom, 112)
-    }
-
-    private func refreshDecryptedCount() {
-        let folder = DecryptedFilesView.folderURL
-        Task.detached(priority: .utility) {
-            let urls = (try? FileManager.default.contentsOfDirectory(
-                at: folder,
-                includingPropertiesForKeys: nil
-            )) ?? []
-            let count = urls.filter { $0.pathExtension.lowercased() == "ipa" }.count
-            await MainActor.run {
-                withAnimation(.spring(response: 0.22, dampingFraction: 0.75)) {
-                    decryptedCount = count
-                }
-            }
-        }
     }
 
     private func handleAppEnteredBackground() {
@@ -1528,7 +1249,6 @@ struct DownloadView: SwiftUI.View {
             try? manager.removeItem(at: url)
         }
 
-        refreshDecryptedCount()
         NotificationCenter.default.post(name: NSNotification.Name("ForceRefreshUI"), object: nil)
     }
 
