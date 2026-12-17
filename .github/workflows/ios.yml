@@ -71,8 +71,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          PLIST=build/Build/Products/Release-iphoneos/APP.app/Info.plist
-          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST")
+          VERSION="3.2.0"
           PREFIX="ipa-${VERSION}_"
           git fetch --tags --force
 
