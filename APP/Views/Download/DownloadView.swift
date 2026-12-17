@@ -673,7 +673,7 @@ class SimpleHTTPServer: NSObject, @unchecked Sendable {
                             setTimeout(function() {
                                 if (installSuccess) {
                                     status.innerHTML = '<span class="success">✅ \("install_success_desc".localized)</span>';
-                                    document.body.innerHTML = '<div class="container fade-in" style="text-align: center; padding: 50px; color: white;"><div class="app-icon">✅</div><h1>\("install_success".localized)</h1><p>\("install_success_desc".localized)</p><p style="font-size: 12px; opacity: 0.6;">\("install_contact_author".localized)</p></div>';
+                                    document.body.innerHTML = '<div class="container fade-in" style="text-align: center; padding: 50px; color: white;"><div class="app-icon">✅</div><h1>\("install_success".localized)</h1><p>\("install_success_desc".localized)</p></div>';
                                 }
                             }, 3000);
 
@@ -1412,19 +1412,6 @@ struct DownloadView: SwiftUI.View {
                 .font(.app(size: 20, weight: .semibold))
                 .foregroundColor(themeManager.textPrimary)
 
-            Button {
-                guard let url = URL(string: "https://github.com/pxx917144686"),
-                      UIApplication.shared.canOpenURL(url) else {
-                    return
-                }
-                SoundEffects.play(.tap)
-                UIApplication.shared.open(url)
-            } label: {
-                Text("view_source_code".localized)
-                    .font(.app(size: 13, weight: .medium))
-                    .foregroundColor(themeManager.textSecondary)
-            }
-            .buttonStyle(.plain)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.vertical, 32)
