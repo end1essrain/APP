@@ -90,7 +90,7 @@ struct IPAMetadata {
                 if let values = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
                     localized = (values["CFBundleDisplayName"] as? String) ?? (values["CFBundleName"] as? String)
                 } else if let text = String(data: data, encoding: .utf8),
-                          let regex = try? NSRegularExpression(pattern: #"\"(?:CFBundleDisplayName|CFBundleName)\"\\s*=\\s*\"([^\"]+)\"\\s*;"#),
+                          let regex = try? NSRegularExpression(pattern: #"\"(?:CFBundleDisplayName|CFBundleName)\"\s*=\s*\"([^\"]+)\"\s*;"#),
                           let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
                           let range = Range(match.range(at: 1), in: text) {
                     localized = String(text[range])
