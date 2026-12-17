@@ -326,11 +326,11 @@ struct AppPackageView: View {
                         .background(Color.red, in: Circle())
                     Text("删除")
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.red)
                 }
                 .frame(minWidth: 58, minHeight: 64)
             }
-            .tint(.red)
+            .tint(.clear)
             .disabled(job?.state == .running)
         }
         .contextMenu {
@@ -404,11 +404,11 @@ struct AppPackageView: View {
                         .background(Color.red, in: Circle())
                     Text("删除")
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.red)
                 }
                 .frame(minWidth: 58, minHeight: 64)
             }
-            .tint(.red)
+            .tint(.clear)
         }
         .contextMenu {
             Button("分享已解密 IPA", systemImage: "square.and.arrow.up") {
