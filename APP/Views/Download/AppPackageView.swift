@@ -263,7 +263,7 @@ struct AppPackageView: View {
             return FileManager.default.fileExists(atPath: output.path)
         }()
         let status = hasDecryptedOutput
-            ? "已解密"
+            ? "已解密 · 请查看"
             : (job?.state == .running ? "解密中" : (job?.state == .failed ? "解密失败" : "原始 IPA"))
 
         return NavigationLink {
@@ -293,15 +293,18 @@ struct AppPackageView: View {
                     .foregroundStyle(hasDecryptedOutput ? .green : themeManager.textSecondary)
                 }
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.tertiary)
             }
             .padding(14)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
         .buttonStyle(.plain)
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button(role: .destructive) { pendingDeleteURL = url } label: {
+                Label("删除", systemImage: "trash")
+            }
+            .disabled(job?.state == .running)
+        }
         .contextMenu {
             Button("解密 IPA", systemImage: "lock.open") { decrypt(url) }
                 .disabled(job?.state == .running)
@@ -323,10 +326,21 @@ struct AppPackageView: View {
 
     private func decryptedRow(_ item: DecryptedFileItem) -> some View {
         let metadata = IPAMetadata.read(at: item.url)
-        return HStack(spacing: 12) {
-            packageIcon(metadata?.iconPNG)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(item.displayName)
+        let displayName = metadata?.appName.isEmpty == false
+            ? metadata!.appName
+            : item.displayName
+        return NavigationLink {
+            IPADetailsView(
+                ipaURL: item.url,
+                appName: displayName,
+                embedsInNavigationStack: false
+            )
+            .environment(themeManager)
+        } label: {
+            HStack(spacing: 12) {
+                packageIcon(metadata?.iconPNG)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(displayName)
                     .font(.app(size: 16, weight: .semibold))
                     .foregroundStyle(themeManager.textPrimary)
                     .lineLimit(1)
@@ -346,8 +360,16 @@ struct AppPackageView: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(14)
-        .background(themeManager.surfacePrimary, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(14)
+            .background(themeManager.surfacePrimary, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button(role: .destructive) { pendingDeleteDecrypted = item } label: {
+                Label("删除", systemImage: "trash")
+            }
+        }
         .contextMenu {
             Button("分享已解密 IPA", systemImage: "square.and.arrow.up") {
                 FileActivityPresenter.shared.presentShare(fileURL: item.url)
