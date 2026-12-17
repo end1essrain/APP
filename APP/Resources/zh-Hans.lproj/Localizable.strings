@@ -142,7 +142,7 @@
 "no_downloads_action" = "搜索";
 "app_package_import_desc" = "从文件中选择并导入 IPA";
 "app_package_decrypt_desc" = "查看待处理任务并执行解密";
-"app_package_files_desc" = "管理已脱壳和部分处理的 IPA 文件";
+"app_package_files_desc" = "管理已解密和部分处理的 IPA 文件";
 
 "account" = "账户";
 "apple_id" = "Apple ID";
@@ -521,7 +521,7 @@
 "dc_err_unzip" = "解压失败，包可能不完整";
 "dc_err_no_binary" = "包里没有可执行文件";
 "dc_err_copy" = "写入失败：%@";
-"dc_err_workdir" = "无法创建脱壳工作目录，请检查 App Group 容器是否可写";
+"dc_err_workdir" = "无法创建解密工作目录，请检查 App Group 容器是否可写";
 
 
 "dc_pending_hint" = "已扫描：加密。点「解密」开始。";
@@ -531,7 +531,7 @@
 "dc_err_not_decryptable" = "无法解密此包：主二进制未通过 FairPlay 校验。";
 "dc_done_plain" = "此包未加密，已复制";
 "dc_err_space" = "空间不足：可用 %@，需要约 %@";
-"dc_err_busy" = "另一个包正在脱壳，请等它结束";
+"dc_err_busy" = "另一个包正在解密，请等它结束";
 "analyzing" = "正在分析…";
 "detail_action" = "查看详情";
 "detail_min_os" = "最低系统";
@@ -582,7 +582,7 @@
 "dc_group_notgranted" = "声明了 App Group，但系统没有分配容器";
 "dc_group_ok" = "App Group 可用";
 "delete_all" = "删除全部";
-"delete_decrypted_hint" = "会同时删除原始 IPA 和脱壳后的文件";
+"delete_decrypted_hint" = "会同时删除原始 IPA 和解密后的文件";
 "decrypted_files_title" = "已解密";
 "decrypted_files_empty" = "还没有解密过的文件";
 "decrypted_files_total" = "%d 个文件 · %@";
@@ -1064,10 +1064,10 @@
 "sign_install_msg_transferring" = "正在把 IPA 传给 iOS… %d%%";
 "sign_install_msg_awaiting" = "等待 iOS 安装；如果出现系统提示，请确认。";
 "sign_install_msg_delivered" = "IPA 已交给 iOS，系统会继续完成安装。";
-"sign_ipa_source_decrypted" = "已脱壳 %d";
+"sign_ipa_source_decrypted" = "已解密 %d";
 "sign_ipa_source_downloads" = "已下载 %d";
-"sign_ipa_decrypted_empty" = "没有已脱壳 IPA";
-"sign_ipa_decrypted_hint" = "先去脱壳，或从「文件」导入已脱壳的 IPA。";
+"sign_ipa_decrypted_empty" = "没有已解密 IPA";
+"sign_ipa_decrypted_hint" = "先去解密，或从「文件」导入已解密的 IPA。";
 "sign_ipa_partial" = "未完成";
 "sign_history_hidden_vault" = "刘海隐藏区";
 "sign_history_hidden_unlocked" = "隐藏区已解锁";
@@ -1090,7 +1090,7 @@
 "sign_remove_uncovered_extensions_hint" = "没有描述文件覆盖的扩展会被移除；关闭时保留，安装失败时请检查扩展描述文件。";
 "sign_self_injection_warning" = "你正在签名这个签名工具本身。内置「内购破解.dylib」不会注入；注入它可能破坏文件选择器和其他系统集成。";
 
-"tab_decrypt" = "脱壳";
+"tab_decrypt" = "解密";
 "decrypt_import" = "导入 IPA";
 "decrypt_import_hint" = "选择任意 IPA 文件，导入后自动开始解密，完成后可直接分享";
 "decrypt_import_failed" = "导入失败";
@@ -1105,7 +1105,7 @@
 "decrypt_action_cancel" = "取消";
 "decrypt_action_retry" = "重新解密";
 "decrypt_action_share" = "分享";
-"decrypt_busy" = "另一台任务正在脱壳，请稍候";
+"decrypt_busy" = "另一台任务正在解密，请稍候";
 "decrypt_state_importing" = "导入中";
 "decrypt_importing" = "正在导入…";
 "decrypt_empty_hint" = "支持一次选多个 IPA，导入后自动排队解密";
@@ -1116,12 +1116,12 @@
 "decrypt_action_sign" = "签名";
 "decrypt_clear_finished" = "清理已完成";
 "decrypt_clear_confirm" = "删除源文件";
-"decrypt_clear_hint" = "只删除导入的源 IPA，已脱壳的产物会保留";
+"decrypt_clear_hint" = "只删除导入的源 IPA，已解密的产物会保留";
 "decrypt_dup_skipped" = "已存在相同版本，已跳过";
 "decrypt_import_result" = "导入结果";
 "sound_effects" = "音效";
 "cp_download_title" = "正在下载 %@";
-"cp_decrypt_title" = "正在脱壳 %@";
+"cp_decrypt_title" = "正在解密 %@";
 "cp_sign_title" = "正在签名 %@";
 "sign_import_wrong_cert" = "请选择 .p12 格式的证书文件";
 "sign_import_wrong_profile" = "请选择 .mobileprovision 格式的描述文件";
@@ -1162,8 +1162,8 @@
 "dc_reason_parse" = "Mach-O 结构无法解析，可能是加壳或非常规二进制";
 "dc_reason_entitlement" = "本应用当前签名缺少 dynamic-codesigning 权限，内核不会解密任何页面。请用带该权限的开发者证书重签本应用";
 "dc_failed_title" = "解密失败";
-"dc_reason_ticket" = "本应用有解密权限，但该安装包的 FairPlay 票据对不上当前设备：通常是用别的 Apple ID 下载的。请用设备已登录的账号重新下载后再脱壳";
-"dc_err_tf_no_sinf" = "该 TestFlight 包缺少 SC_Info/sinf 票据，无法脱壳。请在 TestFlight 页登录后用同一 Apple ID 重新下载";
+"dc_reason_ticket" = "本应用有解密权限，但该安装包的 FairPlay 票据对不上当前设备：通常是用别的 Apple ID 下载的。请用设备已登录的账号重新下载后再解密";
+"dc_err_tf_no_sinf" = "该 TestFlight 包缺少 SC_Info/sinf 票据，无法解密。请在 TestFlight 页登录后用同一 Apple ID 重新下载";
 "dc_reason_enomem" = "内核拒绝建立解密映射（ENOMEM）：fairplayd 读不到该位置的 FairPlay 票据，或票据与当前设备不匹配。请确认本 App 签名包含有效的 App Group，且 IPA 由本机已登录的 Apple ID 从 App Store 下载";
 "dc_err_no_entitlement" = "当前签名的 App 没有 dynamic-codesigning 权限，系统内核不会执行 FairPlay 解密。 请用带该权限的开发者证书重新签名本应用（免费证书、部分签名工具签出来的包不具备此权限）。";
 
