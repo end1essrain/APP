@@ -271,9 +271,7 @@ struct IPADetailsView: View {
             packageActionsSection
             packageIdentitySection(details)
             basicsSection(details)
-            if details.encryptedCount > 0 || details.hasSCInfo {
-                encryptionSection(details)
-            }
+            encryptionSection(details)
             if details.teamIdentifier != nil || !details.entitlements.isEmpty {
                 signingSection(details)
             }
