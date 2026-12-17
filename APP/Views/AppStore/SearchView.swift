@@ -584,14 +584,19 @@ struct SearchView: SwiftUI.View {
                     SoundEffects.play(.swish)
                     showDirectSheet = true
                 }) {
-                    Text("delisted_apps_short".localized)
-                        .font(.app(size: 13, weight: .medium))
-                        .foregroundColor(themeManager.accentForeground)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(1)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 8)
-                        .liquidGlassCapsule()
+                    HStack(spacing: 5) {
+                        Image(systemName: "app.slash")
+                            .font(.system(size: 12, weight: .semibold))
+                        Text("delisted_apps_short".localized)
+                            .font(.app(size: 13, weight: .medium))
+                    }
+                    .foregroundColor(themeManager.accentForeground)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 8)
+                    .liquidGlassCapsule()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("legacy_apps_delisted".localized)
