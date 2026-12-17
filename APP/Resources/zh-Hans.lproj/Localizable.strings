@@ -1,5 +1,6 @@
 "tab_settings" = "设置";
 "tab_downloads" = "下载";
+"tab_packages" = "应用包";
 "tab_search" = "搜索";
 
 "cancel" = "取消";
@@ -139,6 +140,9 @@
 "no_downloads" = "暂无下载";
 "no_downloads_hint" = "去 App Store 搜索应用，或导入 IPA";
 "no_downloads_action" = "搜索";
+"app_package_import_desc" = "从文件中选择并导入 IPA";
+"app_package_decrypt_desc" = "查看待处理任务并执行脱壳";
+"app_package_files_desc" = "管理已脱壳和部分处理的 IPA 文件";
 
 "account" = "账户";
 "apple_id" = "Apple ID";
