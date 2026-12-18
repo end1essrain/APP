@@ -338,7 +338,7 @@ struct IPADetailsView: View {
         action: @escaping () -> Void
     ) -> some View {
         let actionColor = tint ?? themeManager.accentColor
-        Button(action: action) {
+        return Button(action: action) {
             Text(title)
                 .font(.app(size: 16, weight: .semibold))
                 .foregroundStyle(prominent ? .white : actionColor)
