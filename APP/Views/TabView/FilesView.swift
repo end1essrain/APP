@@ -58,6 +58,8 @@ private struct FilesDirectoryView: View {
     @State private var selectionMode = false
     @State private var selectedPaths: Set<String> = []
     @State private var message: String?
+    @State private var pendingTransferSources: [URL] = []
+    @State private var transferConflict: URL?
 
     private var isActionBarActive: Bool {
         selectionMode || !transferState.urls.isEmpty
@@ -253,6 +255,21 @@ private struct FilesDirectoryView: View {
         } message: {
             Text(message ?? "")
         }
+        .confirmationDialog(
+            "目标文件夹中已存在同名项目",
+            isPresented: Binding(
+                get: { transferConflict != nil },
+                set: { if !$0 { transferConflict = nil; pendingTransferSources.removeAll() } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("覆盖") { resolveTransferConflict(.overwrite) }
+            Button("重命名后粘贴") { resolveTransferConflict(.rename) }
+            Button("取消", role: .cancel) { resolveTransferConflict(.cancel) }
+        } message: {
+            Text(transferConflict?.lastPathComponent ?? "")
+        }
+
         .toolbar(isActionBarActive ? .hidden : .visible, for: .tabBar)
         .onChange(of: isActionBarActive) { _, isActive in
             tabBarStyleManager.isFileTransferActive = isActive
@@ -432,22 +449,86 @@ private struct FilesDirectoryView: View {
         selectedPaths.removeAll()
     }
 
+    private enum TransferConflictChoice {
+        case overwrite
+        case rename
+        case cancel
+    }
+
     private func performTransfer() {
         guard !transferState.urls.isEmpty else { return }
-        do {
-            for source in transferState.urls {
-                let destination = uniqueURL(for: source.lastPathComponent)
-                if transferState.mode == .copy {
-                    try FileManager.default.copyItem(at: source, to: destination)
-                } else {
-                    try FileManager.default.moveItem(at: source, to: destination)
-                }
+        pendingTransferSources = transferState.urls
+        processNextTransfer()
+    }
+
+    private func processNextTransfer() {
+        while let source = pendingTransferSources.first {
+            let destination = directory.appendingPathComponent(source.lastPathComponent)
+            if source.standardizedFileURL == destination.standardizedFileURL {
+                pendingTransferSources.removeFirst()
+                continue
             }
-            transferState.urls.removeAll()
-            message = transferState.mode == .copy ? "复制完成。" : "移动完成。"
-            refresh()
-        } catch {
-            message = "操作失败：\(error.localizedDescription)"
+            if FileManager.default.fileExists(atPath: destination.path) {
+                transferConflict = source
+                return
+            }
+            do {
+                try transferItem(source, to: destination)
+                pendingTransferSources.removeFirst()
+            } catch {
+                pendingTransferSources.removeAll()
+                message = "操作失败：\(error.localizedDescription)"
+                refresh()
+                return
+            }
+        }
+
+        transferState.urls.removeAll()
+        refresh()
+        message = transferState.mode == .copy ? "复制完成。" : "移动完成。"
+    }
+
+    private func resolveTransferConflict(_ choice: TransferConflictChoice) {
+        guard let source = transferConflict else { return }
+        transferConflict = nil
+
+        switch choice {
+        case .cancel:
+            pendingTransferSources.removeAll()
+            return
+        case .overwrite:
+            let destination = directory.appendingPathComponent(source.lastPathComponent)
+            do {
+                if FileManager.default.fileExists(atPath: destination.path) {
+                    try FileManager.default.removeItem(at: destination)
+                }
+                try transferItem(source, to: destination)
+                pendingTransferSources.removeFirst()
+                processNextTransfer()
+            } catch {
+                pendingTransferSources.removeAll()
+                message = "操作失败：\(error.localizedDescription)"
+                refresh()
+            }
+        case .rename:
+            let destination = uniqueURL(for: source.lastPathComponent)
+            do {
+                try transferItem(source, to: destination)
+                pendingTransferSources.removeFirst()
+                processNextTransfer()
+            } catch {
+                pendingTransferSources.removeAll()
+                message = "操作失败：\(error.localizedDescription)"
+                refresh()
+            }
+        }
+    }
+
+    private func transferItem(_ source: URL, to destination: URL) throws {
+        if transferState.mode == .copy {
+            try FileManager.default.copyItem(at: source, to: destination)
+        } else {
+            try FileManager.default.moveItem(at: source, to: destination)
         }
     }
 
