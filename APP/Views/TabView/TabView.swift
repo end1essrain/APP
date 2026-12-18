@@ -226,12 +226,14 @@ struct TabbarView: View {
                 standardTabView
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         Color.clear
-                            .frame(height: max(0, barHeight + tabBarStyleManager.floatingConfig.bottomOffset))
+                            .frame(height: tabBarStyleManager.isFileTransferActive ? 0 : max(0, barHeight + tabBarStyleManager.floatingConfig.bottomOffset))
                     }
 
-                floatingTabBarContent(height: barHeight)
-                    .padding(.horizontal, floatingHorizontalPadding(for: geo.size.width, barHeight: barHeight))
-                    .padding(.bottom, bottomPadding)
+                if !tabBarStyleManager.isFileTransferActive {
+                    floatingTabBarContent(height: barHeight)
+                        .padding(.horizontal, floatingHorizontalPadding(for: geo.size.width, barHeight: barHeight))
+                        .padding(.bottom, bottomPadding)
+                }
             }
             .ignoresSafeArea(edges: .bottom)
         }
@@ -242,7 +244,7 @@ struct TabbarView: View {
     private func tabContent(for tab: TabEnum) -> some SwiftUI.View {
         TabEnum.view(for: tab, themeManager: themeManager, tabBarStyleManager: tabBarStyleManager)
             .toolbar(
-                usesFloatingTabBar ? .hidden : .visible,
+                (usesFloatingTabBar || (tab == .files && tabBarStyleManager.isFileTransferActive)) ? .hidden : .visible,
                 for: .tabBar
             )
             .toolbarBackground(.hidden, for: .tabBar)
