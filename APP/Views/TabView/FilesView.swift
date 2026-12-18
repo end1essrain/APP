@@ -48,6 +48,10 @@ private struct FilesDirectoryView: View {
     @State private var selectedPaths: Set<String> = []
     @State private var message: String?
 
+    private var isActionBarActive: Bool {
+        selectionMode || !transferState.urls.isEmpty
+    }
+
     private var filteredItems: [URL] {
         let filtered = items.filter { url in
             let name = url.lastPathComponent
@@ -131,6 +135,7 @@ private struct FilesDirectoryView: View {
                 }
             }
             .listStyle(.plain)
+            .hideFilesNavigationLinkIndicator()
             .scrollContentBackground(.hidden)
             .background(Color.clear)
         }
@@ -238,10 +243,14 @@ private struct FilesDirectoryView: View {
         } message: {
             Text(message ?? "")
         }
-        .onChange(of: selectionMode) { _, isActive in
-            tabBarStyleManager.isFileTransferActive = isActive || !transferState.urls.isEmpty
+        .toolbar(isActionBarActive ? .hidden : .visible, for: .tabBar)
+        .onChange(of: isActionBarActive) { _, isActive in
+            tabBarStyleManager.isFileTransferActive = isActive
         }
-        .onAppear(perform: refresh)
+        .onAppear {
+            refresh()
+            tabBarStyleManager.isFileTransferActive = isActionBarActive
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             refresh()
         }
@@ -676,6 +685,17 @@ private struct FilesDirectoryView: View {
         } catch {
             try? FileManager.default.removeItem(at: destination)
             message = "解压失败：\(error.localizedDescription)"
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func hideFilesNavigationLinkIndicator() -> some View {
+        if #available(iOS 18.0, *) {
+            navigationLinkIndicatorVisibility(.hidden)
+        } else {
+            self
         }
     }
 }
