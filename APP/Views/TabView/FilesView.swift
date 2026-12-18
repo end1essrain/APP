@@ -10,20 +10,28 @@ struct FilesView: View {
     @Environment(ThemeManager.self) private var themeManager
     @EnvironmentObject private var tabBarStyleManager: TabBarStyleManager
     @State private var transferState = FilesTransferState()
+    @State private var navigationPath: [URL] = []
     private static var workspace: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Files", isDirectory: true)
     }
 
     var body: some View {
-        FilesDirectoryView(directory: Self.workspace, transferState: transferState, isRoot: true)
+        FilesDirectoryView(
+            directory: Self.workspace,
+            transferState: transferState,
+            isRoot: true,
+            onOpenDirectory: { navigationPath.append($0) }
+        )
+        .environment(themeManager)
+        .navigationDestination(for: URL.self) { directory in
+            FilesDirectoryView(
+                directory: directory,
+                transferState: transferState,
+                onOpenDirectory: { navigationPath.append($0) }
+            )
             .environment(themeManager)
-            .onChange(of: transferState.urls.isEmpty) { _, isEmpty in
-                tabBarStyleManager.isFileTransferActive = !isEmpty
-            }
-            .onDisappear {
-                tabBarStyleManager.isFileTransferActive = false
-            }
+        }
     }
 }
 
@@ -33,6 +41,7 @@ private struct FilesDirectoryView: View {
     let directory: URL
     let transferState: FilesTransferState
     var isRoot = false
+    let onOpenDirectory: (URL) -> Void
 
     @State private var items: [URL] = []
     @State private var searchText = ""
@@ -267,9 +276,8 @@ private struct FilesDirectoryView: View {
                 }
                 .buttonStyle(.plain)
             } else if folder {
-                NavigationLink {
-                    FilesDirectoryView(directory: url, transferState: transferState)
-                        .environment(themeManager)
+                Button {
+                    onOpenDirectory(url)
                 } label: {
                     rowLabel(url, folder: true, size: size)
                 }
