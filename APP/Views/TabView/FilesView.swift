@@ -25,6 +25,8 @@ private struct FilesDirectoryView: View {
 
     @State private var items: [URL] = []
     @State private var searchText = ""
+    @State private var sortMode = FileSortMode.name
+    @State private var showsHiddenFiles = false
     @State private var showImporter = false
     @State private var creation: FileCreation?
     @State private var renameTarget: URL?
@@ -33,14 +35,28 @@ private struct FilesDirectoryView: View {
     @State private var message: String?
 
     private var filteredItems: [URL] {
-        let filtered = items.filter {
-            searchText.isEmpty || $0.lastPathComponent.localizedCaseInsensitiveContains(searchText)
+        let filtered = items.filter { url in
+            let name = url.lastPathComponent
+            let matchesSearch = searchText.isEmpty || name.localizedCaseInsensitiveContains(searchText)
+            let isHidden = name.hasPrefix(".")
+            return matchesSearch && (showsHiddenFiles || !isHidden)
         }
-        return filtered.sorted {
-            let lhsDirectory = isDirectory($0)
-            let rhsDirectory = isDirectory($1)
+        return filtered.sorted { lhs, rhs in
+            let lhsDirectory = isDirectory(lhs)
+            let rhsDirectory = isDirectory(rhs)
             if lhsDirectory != rhsDirectory { return lhsDirectory }
-            return $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending
+            switch sortMode {
+            case .name:
+                return lhs.lastPathComponent.localizedStandardCompare(rhs.lastPathComponent) == .orderedAscending
+            case .date:
+                let left = (try? lhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                let right = (try? rhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                return left > right
+            case .size:
+                let left = (try? lhs.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                let right = (try? rhs.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                return left > right
+            }
         }
     }
 
@@ -117,7 +133,21 @@ private struct FilesDirectoryView: View {
                     Image(systemName: "plus")
                         .font(.system(size: 18, weight: .semibold))
                 }
-                .accessibilityLabel("文件操作")
+                .accessibilityLabel("新建或导入")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("排序", selection: $sortMode) {
+                        ForEach(FileSortMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    Toggle("显示隐藏文件", isOn: $showsHiddenFiles)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 18, weight: .semibold))
+                }
+                .accessibilityLabel("更多文件选项")
             }
         }
         .fileImporter(
@@ -416,6 +446,21 @@ private struct FilesDirectoryView: View {
         } catch {
             try? FileManager.default.removeItem(at: destination)
             message = "解压失败：\(error.localizedDescription)"
+        }
+    }
+}
+
+private enum FileSortMode: String, CaseIterable, Identifiable {
+    case name
+    case date
+    case size
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .name: return "名称"
+        case .date: return "修改日期"
+        case .size: return "大小"
         }
     }
 }
