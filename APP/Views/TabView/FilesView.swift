@@ -32,6 +32,11 @@ private struct FilesDirectoryView: View {
     @State private var renameTarget: URL?
     @State private var renameName = ""
     @State private var deleteTarget: URL?
+    @State private var actionTarget: URL?
+    @State private var selectionMode = false
+    @State private var selectedPaths: Set<String> = []
+    @State private var transferURL: URL?
+    @State private var transferMode: FileTransferMode = .copy
     @State private var message: String?
 
     private var filteredItems: [URL] {
@@ -135,6 +140,25 @@ private struct FilesDirectoryView: View {
                 }
                 .accessibilityLabel("新建或导入")
             }
+            if selectionMode {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("全选") { selectedPaths = Set(filteredItems.map(\.path)) }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("复制所选", systemImage: "doc.on.doc") { beginTransferForSelection(mode: .copy) }
+                        Button("移动所选", systemImage: "folder") { beginTransferForSelection(mode: .move) }
+                        Button("删除所选", systemImage: "trash", role: .destructive) { deleteSelectedItems() }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { selectionMode = false; selectedPaths.removeAll() }
+                }
+            } else if transferURL != nil {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("粘贴到此处") { performTransfer() }
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Picker("排序", selection: $sortMode) {
@@ -174,7 +198,25 @@ private struct FilesDirectoryView: View {
             Button("保存") { renameItem() }
         }
         .confirmationDialog(
-            "删除此项目？",
+            "文件操作",
+            isPresented: Binding(get: { actionTarget != nil }, set: { if !$0 { actionTarget = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let url = actionTarget {
+                if url.pathExtension.lowercased() == "ipa" {
+                    Button("签名", systemImage: "signature") { sendToSigning(url) }
+                    Button("安装", systemImage: "arrow.down.app") { installIPA(url) }
+                    Button("解压", systemImage: "archivebox") { extractArchive(url) }
+                } else if url.pathExtension.lowercased() == "zip" {
+                    Button("解压", systemImage: "archivebox") { extractArchive(url) }
+                }
+            }
+            Button("取消", role: .cancel) { actionTarget = nil }
+        } message: {
+            Text(actionTarget?.lastPathComponent ?? "")
+        }
+        .confirmationDialog(
+            "删除此项目？"
             isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
             titleVisibility: .visible
         ) {
@@ -203,7 +245,12 @@ private struct FilesDirectoryView: View {
         let isZip = url.pathExtension.lowercased() == "zip"
         let size = fileSize(url)
         Group {
-            if folder {
+            if selectionMode {
+                Button { toggleSelection(url) } label: {
+                    rowLabel(url, folder: folder, size: size)
+                }
+                .buttonStyle(.plain)
+            } else if folder {
                 NavigationLink {
                     FilesDirectoryView(directory: url)
                         .environment(themeManager)
@@ -211,25 +258,33 @@ private struct FilesDirectoryView: View {
                     rowLabel(url, folder: true, size: size)
                 }
             } else {
-                rowLabel(url, folder: false, size: size)
+                Button { actionTarget = url } label: {
+                    rowLabel(url, folder: false, size: size)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button(role: .destructive) { deleteTarget = url } label: {
+                Label("删除", systemImage: "trash")
             }
         }
         .contextMenu {
-            if isZip {
-                Button("解压到新文件夹", systemImage: "archivebox") { extractArchive(url) }
-            }
-            Button("打包为 ZIP", systemImage: "doc.zipper") { createArchive(for: url) }
-                .disabled(isZip)
             if !folder {
-                ShareLink(item: url) {
-                    Label("分享文件", systemImage: "square.and.arrow.up")
-                }
+                ShareLink(item: url) { Label("分享", systemImage: "square.and.arrow.up") }
             }
+            Button("选择", systemImage: "checkmark.circle") {
+                selectionMode = true
+                selectedPaths.insert(url.path)
+            }
+            Button("复制", systemImage: "doc.on.doc") { transferURL = url; transferMode = .copy }
+            Button("移动", systemImage: "folder") { transferURL = url; transferMode = .move }
             Button("重命名", systemImage: "pencil") {
                 renameTarget = url
                 renameName = url.lastPathComponent
             }
             Button("删除", systemImage: "trash", role: .destructive) { deleteTarget = url }
+            Button("取消", systemImage: "xmark", role: .cancel) { }
         }
     }
 
@@ -254,7 +309,11 @@ private struct FilesDirectoryView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
-            if folder {
+            if selectionMode {
+                Image(systemName: selectedPaths.contains(url.path) ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(selectedPaths.contains(url.path) ? themeManager.accentColor : themeManager.textSecondary)
+            } else if folder {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(themeManager.textSecondary.opacity(0.6))
@@ -263,6 +322,76 @@ private struct FilesDirectoryView: View {
         .padding(10)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func toggleSelection(_ url: URL) {
+        if selectedPaths.contains(url.path) { selectedPaths.remove(url.path) }
+        else { selectedPaths.insert(url.path) }
+    }
+
+    private func beginTransferForSelection(mode: FileTransferMode) {
+        guard let first = filteredItems.first(where: { selectedPaths.contains($0.path) }) else { return }
+        transferURL = first
+        transferMode = mode
+        if selectedPaths.count > 1 {
+            message = "目前复制/移动操作一次处理一个项目，请先选择单个项目。"
+        }
+    }
+
+    private func performTransfer() {
+        guard let source = transferURL else { return }
+        let destination = uniqueURL(for: source.lastPathComponent)
+        do {
+            if transferMode == .copy {
+                try FileManager.default.copyItem(at: source, to: destination)
+            } else {
+                try FileManager.default.moveItem(at: source, to: destination)
+            }
+            transferURL = nil
+            message = transferMode == .copy ? "复制完成。" : "移动完成。"
+            refresh()
+        } catch {
+            message = "操作失败：\\(error.localizedDescription)"
+        }
+    }
+
+    private func deleteSelectedItems() {
+        let targets = items.filter { selectedPaths.contains($0.path) }
+        do {
+            for url in targets { try FileManager.default.removeItem(at: url) }
+            selectedPaths.removeAll()
+            selectionMode = false
+            refresh()
+        } catch {
+            message = "删除失败：\\(error.localizedDescription)"
+        }
+    }
+
+    private func sendToSigning(_ url: URL) {
+        actionTarget = nil
+        Task {
+            do {
+                let imported = try await SigningStore.shared.importIPABackground(from: url)
+                await MainActor.run {
+                    SigningHandoff.shared.pendingIPA = imported
+                    TabRouter.shared.requested = .sign
+                }
+            } catch {
+                await MainActor.run { message = "导入签名失败：\\(error.localizedDescription)" }
+            }
+        }
+    }
+
+    private func installIPA(_ url: URL) {
+        actionTarget = nil
+        Task {
+            do {
+                try await SigningInstaller.install(ipaURL: url)
+                await MainActor.run { message = "已提交安装请求。" }
+            } catch {
+                await MainActor.run { message = "安装失败：\\(error.localizedDescription)" }
+            }
+        }
     }
 
     private func fileSymbol(_ url: URL) -> String {
@@ -463,6 +592,11 @@ private enum FileSortMode: String, CaseIterable, Identifiable {
         case .size: return "大小"
         }
     }
+}
+
+private enum FileTransferMode {
+    case copy
+    case move
 }
 
 private enum FileCreation: String, Identifiable {
