@@ -179,6 +179,19 @@ struct SignView: SwiftUI.View {
     }
 
     private func autofillDeviceUDIDIfNeeded() {
+        let current = deviceUDID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard current.isEmpty || current.caseInsensitiveCompare(autoFilledDeviceUDID) == .orderedSame else {
+            return
+        }
+
+        // Prefer the UDID embedded in Xsign's own app provisioning profile.
+        if let embeddedUDID = SigningDeviceUDID.embeddedProvisionedDeviceUDID() {
+            deviceUDID = embeddedUDID
+            autoFilledDeviceUDID = embeddedUDID
+            return
+        }
+
+        // Fallback: preserve the existing single-device imported-profile behavior.
         guard let profile,
               profile.provisionsAllDevices != true,
               !profile.isEnterprise,
@@ -186,10 +199,6 @@ struct SignView: SwiftUI.View {
               devices.count == 1,
               let only = devices.first,
               !only.isEmpty else {
-            return
-        }
-        let current = deviceUDID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard current.isEmpty || current.caseInsensitiveCompare(autoFilledDeviceUDID) == .orderedSame else {
             return
         }
         deviceUDID = only
