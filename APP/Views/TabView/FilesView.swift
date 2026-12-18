@@ -60,6 +60,7 @@ private struct FilesDirectoryView: View {
     @State private var message: String?
     @State private var pendingTransferSources: [URL] = []
     @State private var transferConflict: URL?
+    @State private var showTransferConflict = false
 
     private var isActionBarActive: Bool {
         selectionMode || !transferState.urls.isEmpty
@@ -257,10 +258,7 @@ private struct FilesDirectoryView: View {
         }
         .confirmationDialog(
             "目标文件夹中已存在同名项目",
-            isPresented: Binding(
-                get: { transferConflict != nil },
-                set: { if !$0 { transferConflict = nil; pendingTransferSources.removeAll() } }
-            ),
+            isPresented: $showTransferConflict,
             titleVisibility: .visible
         ) {
             Button("覆盖") { resolveTransferConflict(.overwrite) }
@@ -470,6 +468,7 @@ private struct FilesDirectoryView: View {
             }
             if FileManager.default.fileExists(atPath: destination.path) {
                 transferConflict = source
+                showTransferConflict = true
                 return
             }
             do {
@@ -491,6 +490,7 @@ private struct FilesDirectoryView: View {
     private func resolveTransferConflict(_ choice: TransferConflictChoice) {
         guard let source = transferConflict else { return }
         transferConflict = nil
+        showTransferConflict = false
 
         switch choice {
         case .cancel:
