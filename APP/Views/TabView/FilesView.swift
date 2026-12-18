@@ -15,7 +15,7 @@ struct FilesView: View {
     }
 
     var body: some View {
-        FilesDirectoryView(directory: Self.workspace, isRoot: true, transferState: transferState)
+        FilesDirectoryView(directory: Self.workspace, transferState: transferState, isRoot: true)
             .environment(themeManager)
     }
 }
