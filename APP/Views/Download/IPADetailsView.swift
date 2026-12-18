@@ -318,7 +318,7 @@ struct IPADetailsView: View {
 
     private func centeredStatusLabel(_ title: String) -> some View {
         Text(title)
-            .font(.subheadline.weight(.medium))
+            .font(.app(size: 15, weight: .semibold))
             .foregroundStyle(.green)
             .frame(maxWidth: .infinity, alignment: .center)
             .multilineTextAlignment(.center)
@@ -330,33 +330,25 @@ struct IPADetailsView: View {
             .contentShape(Rectangle())
     }
 
-    @ViewBuilder
     private func centeredActionButton(
         _ title: String,
         systemImage: String,
         prominent: Bool,
         action: @escaping () -> Void
     ) -> some View {
-        if prominent {
-            Button(action: action) {
-                centeredActionLabel(title, systemImage: systemImage)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(themeManager.accentColor)
-        } else {
-            Button(action: action) {
-                centeredActionLabel(title, systemImage: systemImage)
-            }
-            .buttonStyle(.bordered)
-            .tint(themeManager.accentColor)
+        Button(action: action) {
+            Text(title)
+                .font(.app(size: 16, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 50, alignment: .center)
+                .multilineTextAlignment(.center)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.black)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-    }
-
-    private func centeredActionLabel(_ title: String, systemImage: String) -> some View {
-        Text(title)
-            .frame(maxWidth: .infinity, alignment: .center)
-            .multilineTextAlignment(.center)
-            .contentShape(Rectangle())
+        .buttonStyle(.plain)
     }
 
     private func packageIdentitySection(_ details: IPADetails) -> some View {
