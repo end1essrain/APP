@@ -292,51 +292,59 @@ struct IPADetailsView: View {
     @ViewBuilder
     private var packageActionsSection: some View {
         Section {
-            if isDecryptedFile {
-                Label("已解密 IPA", systemImage: "checkmark.circle.fill")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.green)
-                if let onViewDecryptedResult {
-                    Button {
-                        onViewDecryptedResult()
-                    } label: {
-                        Label("查看解密结果", systemImage: "doc.text.magnifyingglass")
-                            .frame(maxWidth: .infinity)
+            VStack(spacing: 12) {
+                if isDecryptedFile {
+                    centeredStatusLabel("已解密 IPA")
+                    if let onViewDecryptedResult {
+                        centeredActionButton("查看解密结果", systemImage: "doc.text.magnifyingglass", prominent: true, action: onViewDecryptedResult)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(themeManager.accentColor)
-                }
-            } else if hasDecryptedOutput {
-                Label("已生成解密产物", systemImage: "checkmark.circle.fill")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.green)
-                if let onViewDecryptedResult {
-                    Button {
-                        onViewDecryptedResult()
-                    } label: {
-                        Label("查看解密结果", systemImage: "doc.text.magnifyingglass")
-                            .frame(maxWidth: .infinity)
+                } else if hasDecryptedOutput {
+                    centeredStatusLabel("已生成解密产物")
+                    if let onViewDecryptedResult {
+                        centeredActionButton("查看解密结果", systemImage: "doc.text.magnifyingglass", prominent: true, action: onViewDecryptedResult)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(themeManager.accentColor)
-                }
-                if let onReDecrypt {
-                    Button("重新解密", systemImage: "arrow.clockwise") {
-                        onReDecrypt()
+                    if let onReDecrypt {
+                        centeredActionButton("重新解密", systemImage: "arrow.clockwise", prominent: false, action: onReDecrypt)
                     }
-                    .frame(maxWidth: .infinity)
+                } else if let onDecrypt {
+                    centeredActionButton("解密 IPA", systemImage: "lock.open", prominent: true, action: onDecrypt)
                 }
-            } else if let onDecrypt {
-                Button {
-                    onDecrypt()
-                } label: {
-                    Label("解密 IPA", systemImage: "lock.open")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(themeManager.accentColor)
             }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
+            .listRowBackground(Color.clear)
         }
+    }
+
+    private func centeredStatusLabel(_ title: String) -> some View {
+        HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            Label(title, systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.green)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+
+    private func centeredActionButton(
+        _ title: String,
+        systemImage: String,
+        prominent: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                Label(title, systemImage: systemImage)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(prominent ? AnyButtonStyle(.borderedProminent) : AnyButtonStyle(.bordered))
+        .tint(themeManager.accentColor)
     }
 
     private func packageIdentitySection(_ details: IPADetails) -> some View {
