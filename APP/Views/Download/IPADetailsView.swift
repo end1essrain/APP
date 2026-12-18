@@ -328,23 +328,36 @@ struct IPADetailsView: View {
         .contentShape(Rectangle())
     }
 
+    @ViewBuilder
     private func centeredActionButton(
         _ title: String,
         systemImage: String,
         prominent: Bool,
         action: @escaping () -> Void
     ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Spacer(minLength: 0)
-                Label(title, systemImage: systemImage)
-                Spacer(minLength: 0)
+        if prominent {
+            Button(action: action) {
+                centeredActionLabel(title, systemImage: systemImage)
             }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
+            .buttonStyle(.borderedProminent)
+            .tint(themeManager.accentColor)
+        } else {
+            Button(action: action) {
+                centeredActionLabel(title, systemImage: systemImage)
+            }
+            .buttonStyle(.bordered)
+            .tint(themeManager.accentColor)
         }
-        .buttonStyle(prominent ? AnyButtonStyle(.borderedProminent) : AnyButtonStyle(.bordered))
-        .tint(themeManager.accentColor)
+    }
+
+    private func centeredActionLabel(_ title: String, systemImage: String) -> some View {
+        HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            Label(title, systemImage: systemImage)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
     }
 
     private func packageIdentitySection(_ details: IPADetails) -> some View {
