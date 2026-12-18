@@ -175,47 +175,61 @@ struct TabbarView: View {
         standardTabView
     }
 
-    @ViewBuilder
     private var standardTabView: some View {
-        if #available(iOS 18.0, *) {
-            modernStandardTabView
-        } else {
-            legacyStandardTabView
-        }
-    }
-
-    @available(iOS 18.0, *)
-    private var modernStandardTabView: some View {
-        // Keep the search page as a normal tab. The special search role can
-        // trigger the system "More" interface when the tab set changes.
-        TabView(selection: $selectedTab) {
-            ForEach(tabOrder.order, id: \.self) { tab in
-                Tab(value: tab) {
+        VStack(spacing: 0) {
+            ZStack {
+                ForEach(tabOrder.order, id: \.self) { tab in
                     tabContent(for: tab)
-                } label: {
-                    Label(tab.title, systemImage: tab.icon)
+                        .opacity(selectedTab == tab ? 1 : 0)
+                        .allowsHitTesting(selectedTab == tab)
+                        .accessibilityHidden(selectedTab != tab)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            standardTabBar
         }
         .animation(selectedTab == .sign ? nil : .easeInOut(duration: 0.14), value: selectedTab)
     }
 
-    @ViewBuilder
-    private var legacyStandardTabView: some View {
-        TabView(selection: $selectedTab) {
+    private var standardTabBar: some View {
+        HStack(spacing: 0) {
             ForEach(tabOrder.order, id: \.self) { tab in
-                tabContent(for: tab)
-                    .tabItem {
-                        Label {
-                            Text(tab.title)
-                        } icon: {
-                            Image(systemName: tab.icon)
-                        }
+                Button {
+                    select(tab)
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: tab.icon)
+                            .font(.system(size: 19, weight: selectedTab == tab ? .semibold : .regular))
+                            .modifier(TabIconBounce(isActive: selectedTab == tab))
+                        Text(tab.title)
+                            .font(.app(size: 10, weight: selectedTab == tab ? .semibold : .regular))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                     }
-                    .tag(tab)
+                    .foregroundStyle(selectedTab == tab ? themeManager.accentForeground : themeManager.textSecondary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(selectedTab == tab ? .isSelected : [])
             }
         }
-        .animation(selectedTab == .sign ? nil : .easeInOut(duration: 0.14), value: selectedTab)
+        .padding(.horizontal, 4)
+        .padding(.top, 5)
+        .padding(.bottom, 2)
+        .background {
+            Rectangle()
+                .fill(.ultraThinMaterial)
+                .overlay(alignment: .top) {
+                    Rectangle()
+                        .fill(themeManager.textSecondary.opacity(0.12))
+                        .frame(height: 0.5)
+                }
+                .ignoresSafeArea(edges: .bottom)
+        }
     }
 
     private var floatingCardTabView: some View {
