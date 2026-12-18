@@ -29,6 +29,7 @@ struct FilesView: View {
 
 private struct FilesDirectoryView: View {
     @Environment(ThemeManager.self) private var themeManager
+    @EnvironmentObject private var tabBarStyleManager: TabBarStyleManager
     let directory: URL
     let transferState: FilesTransferState
     var isRoot = false
@@ -236,6 +237,9 @@ private struct FilesDirectoryView: View {
             Button("好", role: .cancel) { message = nil }
         } message: {
             Text(message ?? "")
+        }
+        .onChange(of: selectionMode) { _, isActive in
+            tabBarStyleManager.isFileTransferActive = isActive || !transferState.urls.isEmpty
         }
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
