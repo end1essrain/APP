@@ -83,6 +83,9 @@ jobs:
             exit 1
           fi
 
+          # Existing tags remain a valid historical source, but pushing tags is
+          # blocked by this repository's ref rules. Use retained IPA artifacts
+          # as the durable sequence source so packaging never fails on tag rules.
           PREFIX="ipa-${VERSION}_"
           git fetch --tags --force
 
@@ -94,19 +97,25 @@ jobs:
             fi
           done < <(git tag --list "${PREFIX}*")
 
+          ARTIFACT_PREFIX="${VERSION}_"
+          while IFS= read -r artifact; do
+            [[ "$artifact" == "${ARTIFACT_PREFIX}"*.ipa ]] || continue
+            number="${artifact#"$ARTIFACT_PREFIX"}"
+            number="${number%.ipa}"
+            if [[ "$number" =~ ^[0-9]+$ ]] && (( number > MAX )); then
+              MAX=$number
+            fi
+          done < <(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .name')
+
           NEXT=$((MAX + 1))
-          TAG="${PREFIX}${NEXT}"
           IPA_FILE="${VERSION}_${NEXT}.ipa"
-          git tag "$TAG"
-          git push origin "$TAG"
           mv APP.ipa "$IPA_FILE"
 
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "sequence=$NEXT" >> "$GITHUB_OUTPUT"
           echo "ipa_file=$IPA_FILE" >> "$GITHUB_OUTPUT"
           echo "artifact_name=${VERSION}_${NEXT}" >> "$GITHUB_OUTPUT"
-          echo "Created $IPA_FILE (CFBundleVersion=$VERSION, tag $TAG)"
-
+          echo "Created $IPA_FILE (CFBundleVersion=$VERSION, sequence from tags/artifacts)"
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
