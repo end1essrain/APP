@@ -339,12 +339,12 @@ struct IPADetailsView: View {
         Button(action: action) {
             Text(title)
                 .font(.app(size: 16, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(prominent ? .white : themeManager.accentColor)
                 .frame(maxWidth: .infinity, minHeight: 50, alignment: .center)
                 .multilineTextAlignment(.center)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.black)
+                        .fill(prominent ? themeManager.accentColor : themeManager.accentColor.opacity(0.14))
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
