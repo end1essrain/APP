@@ -464,6 +464,7 @@ private struct FilesDirectoryView: View {
             let destination = directory.appendingPathComponent(source.lastPathComponent)
             if source.standardizedFileURL == destination.standardizedFileURL {
                 pendingTransferSources.removeFirst()
+                transferState.urls = pendingTransferSources
                 continue
             }
             if FileManager.default.fileExists(atPath: destination.path) {
@@ -474,8 +475,10 @@ private struct FilesDirectoryView: View {
             do {
                 try transferItem(source, to: destination)
                 pendingTransferSources.removeFirst()
+                transferState.urls = pendingTransferSources
             } catch {
                 pendingTransferSources.removeAll()
+                transferState.urls.removeAll()
                 message = "操作失败：\(error.localizedDescription)"
                 refresh()
                 return
@@ -495,6 +498,9 @@ private struct FilesDirectoryView: View {
         switch choice {
         case .cancel:
             pendingTransferSources.removeAll()
+            transferState.urls.removeAll()
+            message = "已取消剩余传输。"
+            refresh()
             return
         case .overwrite:
             let destination = directory.appendingPathComponent(source.lastPathComponent)
@@ -504,6 +510,7 @@ private struct FilesDirectoryView: View {
                 }
                 try transferItem(source, to: destination)
                 pendingTransferSources.removeFirst()
+                transferState.urls = pendingTransferSources
                 processNextTransfer()
             } catch {
                 pendingTransferSources.removeAll()
@@ -515,6 +522,7 @@ private struct FilesDirectoryView: View {
             do {
                 try transferItem(source, to: destination)
                 pendingTransferSources.removeFirst()
+                transferState.urls = pendingTransferSources
                 processNextTransfer()
             } catch {
                 pendingTransferSources.removeAll()
