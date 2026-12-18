@@ -1,0 +1,471 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import ZIPFoundation
+
+/// A private, local file workspace. All operations stay inside the app sandbox
+/// unless the user explicitly imports or shares a document.
+struct FilesView: View {
+    @Environment(ThemeManager.self) private var themeManager
+    private static var workspace: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Files", isDirectory: true)
+    }
+
+    var body: some View {
+        FilesDirectoryView(directory: Self.workspace, isRoot: true)
+            .environment(themeManager)
+    }
+}
+
+private struct FilesDirectoryView: View {
+    @Environment(ThemeManager.self) private var themeManager
+    let directory: URL
+    var isRoot = false
+
+    @State private var items: [URL] = []
+    @State private var searchText = ""
+    @State private var showImporter = false
+    @State private var creation: FileCreation?
+    @State private var renameTarget: URL?
+    @State private var renameName = ""
+    @State private var deleteTarget: URL?
+    @State private var message: String?
+
+    private var filteredItems: [URL] {
+        let filtered = items.filter {
+            searchText.isEmpty || $0.lastPathComponent.localizedCaseInsensitiveContains(searchText)
+        }
+        return filtered.sorted {
+            let lhsDirectory = isDirectory($0)
+            let rhsDirectory = isDirectory($1)
+            if lhsDirectory != rhsDirectory { return lhsDirectory }
+            return $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            LiquidGlassBackdrop()
+                .environment(themeManager)
+                .ignoresSafeArea()
+
+            List {
+                Section {
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(themeManager.textSecondary)
+                        TextField("搜索文件", text: $searchText)
+                            .font(.app(size: 15))
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .background(themeManager.textSecondary.opacity(0.10), in: Capsule())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
+                }
+
+                if filteredItems.isEmpty {
+                    Section {
+                        VStack(spacing: 10) {
+                            Image(systemName: "folder")
+                                .font(.system(size: 38, weight: .regular))
+                                .foregroundStyle(themeManager.textSecondary.opacity(0.65))
+                            Text(searchText.isEmpty ? "文件夹为空" : "没有找到文件")
+                                .font(.app(size: 16, weight: .semibold))
+                                .foregroundStyle(themeManager.textPrimary)
+                            Text(searchText.isEmpty ? "点击右上角 ＋ 导入文件，或新建文件和文件夹。" : "尝试其他文件名。")
+                                .font(.app(size: 12))
+                                .foregroundStyle(themeManager.textSecondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 42)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                    }
+                } else {
+                    Section {
+                        ForEach(filteredItems, id: \.standardizedFileURL) { url in
+                            fileRow(url)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparator(.hidden)
+                                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        }
+                    } header: {
+                        Text("\(filteredItems.count) 个项目")
+                            .font(.app(size: 12))
+                            .foregroundStyle(themeManager.textSecondary)
+                    }
+                }
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Color.clear)
+        }
+        .navigationTitle(isRoot ? "文件" : directory.lastPathComponent)
+        .navigationBarTitleDisplayMode(.large)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("导入文件", systemImage: "square.and.arrow.down") { showImporter = true }
+                    Divider()
+                    Button("新建文件夹", systemImage: "folder.badge.plus") { creation = .folder }
+                    Button("新建空文件", systemImage: "doc.badge.plus") { creation = .file }
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 18, weight: .semibold))
+                }
+                .accessibilityLabel("文件操作")
+            }
+        }
+        .fileImporter(
+            isPresented: $showImporter,
+            allowedContentTypes: [.item],
+            allowsMultipleSelection: true
+        ) { result in
+            importFiles(result)
+        }
+        .sheet(item: $creation) { mode in
+            FileCreateSheet(mode: mode) { name, text in
+                createItem(name: name, text: text, mode: mode)
+            }
+            .environment(themeManager)
+            .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
+        }
+        .alert("重命名", isPresented: Binding(
+            get: { renameTarget != nil },
+            set: { if !$0 { renameTarget = nil } }
+        )) {
+            TextField("名称", text: $renameName)
+            Button("取消", role: .cancel) { renameTarget = nil }
+            Button("保存") { renameItem() }
+        }
+        .confirmationDialog(
+            "删除此项目？",
+            isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("删除", role: .destructive) { deleteItem() }
+            Button("取消", role: .cancel) { deleteTarget = nil }
+        } message: {
+            Text(deleteTarget?.lastPathComponent ?? "")
+        }
+        .alert("文件操作", isPresented: Binding(
+            get: { message != nil },
+            set: { if !$0 { message = nil } }
+        )) {
+            Button("好", role: .cancel) { message = nil }
+        } message: {
+            Text(message ?? "")
+        }
+        .onAppear(perform: refresh)
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            refresh()
+        }
+    }
+
+    @ViewBuilder
+    private func fileRow(_ url: URL) -> some View {
+        let folder = isDirectory(url)
+        let isZip = url.pathExtension.lowercased() == "zip"
+        let size = fileSize(url)
+        Group {
+            if folder {
+                NavigationLink {
+                    FilesDirectoryView(directory: url)
+                        .environment(themeManager)
+                } label: {
+                    rowLabel(url, folder: true, size: size)
+                }
+            } else {
+                rowLabel(url, folder: false, size: size)
+            }
+        }
+        .contextMenu {
+            if isZip {
+                Button("解压到新文件夹", systemImage: "archivebox") { extractArchive(url) }
+            }
+            Button("打包为 ZIP", systemImage: "doc.zipper") { createArchive(for: url) }
+                .disabled(isZip)
+            if !folder {
+                ShareLink(item: url) {
+                    Label("分享文件", systemImage: "square.and.arrow.up")
+                }
+            }
+            Button("重命名", systemImage: "pencil") {
+                renameTarget = url
+                renameName = url.lastPathComponent
+            }
+            Button("删除", systemImage: "trash", role: .destructive) { deleteTarget = url }
+        }
+    }
+
+    private func rowLabel(_ url: URL, folder: Bool, size: String) -> some View {
+        HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(themeManager.accentColor.opacity(0.12))
+                    .frame(width: 44, height: 44)
+                Image(systemName: folder ? "folder.fill" : fileSymbol(url))
+                    .font(.system(size: 21, weight: .medium))
+                    .foregroundStyle(themeManager.accentForeground)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(url.lastPathComponent)
+                    .font(.app(size: 15, weight: .medium))
+                    .foregroundStyle(themeManager.textPrimary)
+                    .lineLimit(1)
+                Text(folder ? "文件夹" : size)
+                    .font(.app(size: 12))
+                    .foregroundStyle(themeManager.textSecondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if folder {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(themeManager.textSecondary.opacity(0.6))
+            }
+        }
+        .padding(10)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func fileSymbol(_ url: URL) -> String {
+        switch url.pathExtension.lowercased() {
+        case "zip", "ipa": return "doc.zipper"
+        case "pdf": return "doc.richtext"
+        case "jpg", "jpeg", "png", "heic", "gif": return "photo"
+        case "mp4", "mov", "m4v": return "video"
+        case "mp3", "m4a", "wav": return "waveform"
+        case "txt", "md", "rtf": return "doc.text"
+        case "json", "plist", "xml": return "curlybraces"
+        default: return "doc"
+        }
+    }
+
+    private func isDirectory(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+    }
+
+    private func fileSize(_ url: URL) -> String {
+        if isDirectory(url) { return "文件夹" }
+        let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+    }
+
+    private func refresh() {
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            items = try FileManager.default.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey],
+                options: [.skipsPackageDescendants]
+            )
+        } catch {
+            message = "读取文件失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func uniqueURL(for name: String) -> URL {
+        var candidate = directory.appendingPathComponent(name)
+        var index = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            let base = candidate.deletingPathExtension().lastPathComponent
+            let ext = candidate.pathExtension
+            let next = ext.isEmpty ? "\(base) \(index)" : "\(base) \(index).\(ext)"
+            candidate = directory.appendingPathComponent(next)
+            index += 1
+        }
+        return candidate
+    }
+
+    private func importFiles(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            message = "导入失败：\(error.localizedDescription)"
+        case .success(let urls):
+            var failures: [String] = []
+            for source in urls {
+                let accessed = source.startAccessingSecurityScopedResource()
+                defer { if accessed { source.stopAccessingSecurityScopedResource() } }
+                do {
+                    let destination = uniqueURL(for: source.lastPathComponent)
+                    try FileManager.default.copyItem(at: source, to: destination)
+                } catch {
+                    failures.append("\(source.lastPathComponent)：\(error.localizedDescription)")
+                }
+            }
+            refresh()
+            if !failures.isEmpty { message = failures.joined(separator: "\n") }
+        }
+    }
+
+    private func createItem(name rawName: String, text: String, mode: FileCreation) {
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !name.contains("/"), !name.contains("\\") else {
+            message = "请输入有效名称。"
+            return
+        }
+        let url = uniqueURL(for: name)
+        do {
+            switch mode {
+            case .folder:
+                try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+            case .file:
+                try Data(text.utf8).write(to: url, options: .atomic)
+            }
+            refresh()
+        } catch {
+            message = "新建失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func renameItem() {
+        guard let source = renameTarget else { return }
+        let name = renameName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !name.contains("/"), !name.contains("\\") else {
+            message = "请输入有效名称。"
+            return
+        }
+        let destination = directory.appendingPathComponent(name)
+        guard !FileManager.default.fileExists(atPath: destination.path) else {
+            message = "同名文件或文件夹已存在。"
+            return
+        }
+        do {
+            try FileManager.default.moveItem(at: source, to: destination)
+            renameTarget = nil
+            refresh()
+        } catch {
+            message = "重命名失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func deleteItem() {
+        guard let url = deleteTarget else { return }
+        do {
+            try FileManager.default.removeItem(at: url)
+            deleteTarget = nil
+            refresh()
+        } catch {
+            message = "删除失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func createArchive(for source: URL) {
+        let output = uniqueURL(for: source.lastPathComponent + ".zip")
+        do {
+            guard let archive = Archive(url: output, accessMode: .create) else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            let fm = FileManager.default
+            var files: [URL] = []
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: source.path, isDirectory: &isDir) else { throw CocoaError(.fileNoSuchFile) }
+            if isDir.boolValue {
+                if let enumerator = fm.enumerator(at: source, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
+                    for case let child as URL in enumerator where !isDirectory(child) {
+                        files.append(child)
+                    }
+                }
+            } else {
+                files = [source]
+            }
+            guard !files.isEmpty else {
+                try? fm.removeItem(at: output)
+                message = "文件夹为空，没有可打包的文件。"
+                return
+            }
+            for file in files {
+                let relative = String(file.path.dropFirst(source.deletingLastPathComponent().path.count + 1))
+                try archive.addEntry(with: relative, fileURL: file, compressionMethod: .deflate)
+            }
+            refresh()
+            message = "已创建：\(output.lastPathComponent)"
+        } catch {
+            try? FileManager.default.removeItem(at: output)
+            message = "打包失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func extractArchive(_ source: URL) {
+        let folderName = source.deletingPathExtension().lastPathComponent
+        let destination = uniqueURL(for: folderName)
+        do {
+            try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false)
+            guard let archive = Archive(url: source, accessMode: .read) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            for entry in archive {
+                let path = entry.path
+                let components = path.split(separator: "/")
+                guard !path.hasPrefix("/"), !components.contains(".."), !components.contains(".") else {
+                    throw CocoaError(.fileReadInvalidFileName)
+                }
+                let target = components.reduce(destination) { $0.appendingPathComponent(String($1)) }
+                if entry.type == .directory {
+                    try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+                } else if entry.type == .file {
+                    try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try archive.extract(entry, to: target)
+                }
+            }
+            refresh()
+            message = "解压完成：\(destination.lastPathComponent)"
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            message = "解压失败：\(error.localizedDescription)"
+        }
+    }
+}
+
+private enum FileCreation: String, Identifiable {
+    case folder
+    case file
+    var id: String { rawValue }
+    var title: String { self == .folder ? "新建文件夹" : "新建空文件" }
+}
+
+private struct FileCreateSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(ThemeManager.self) private var themeManager
+    let mode: FileCreation
+    let onCreate: (String, String) -> Void
+    @State private var name = ""
+    @State private var contents = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField(mode == .folder ? "文件夹名称" : "文件名称（可包含扩展名）", text: $name)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                if mode == .file {
+                    Section("文件内容") {
+                        TextEditor(text: $contents)
+                            .frame(minHeight: 120)
+                    }
+                }
+            }
+            .navigationTitle(mode.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("创建") {
+                        onCreate(name, contents)
+                        dismiss()
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .tint(themeManager.accentColor)
+        }
+    }
+}
