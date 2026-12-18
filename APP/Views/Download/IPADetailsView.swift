@@ -304,7 +304,7 @@ struct IPADetailsView: View {
                         centeredActionButton("查看解密结果", systemImage: "doc.text.magnifyingglass", prominent: true, action: onViewDecryptedResult)
                     }
                     if let onReDecrypt {
-                        centeredActionButton("重新解密", systemImage: "arrow.clockwise", prominent: false, action: onReDecrypt)
+                        centeredActionButton("重新解密", systemImage: "arrow.clockwise", prominent: false, tint: .blue, action: onReDecrypt)
                     }
                 } else if let onDecrypt {
                     centeredActionButton("解密 IPA", systemImage: "lock.open", prominent: true, action: onDecrypt)
@@ -334,17 +334,19 @@ struct IPADetailsView: View {
         _ title: String,
         systemImage: String,
         prominent: Bool,
+        tint: Color? = nil,
         action: @escaping () -> Void
     ) -> some View {
+        let actionColor = tint ?? themeManager.accentColor
         Button(action: action) {
             Text(title)
                 .font(.app(size: 16, weight: .semibold))
-                .foregroundStyle(prominent ? .white : themeManager.accentColor)
+                .foregroundStyle(prominent ? .white : actionColor)
                 .frame(maxWidth: .infinity, minHeight: 50, alignment: .center)
                 .multilineTextAlignment(.center)
                 .background(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(prominent ? themeManager.accentColor : themeManager.accentColor.opacity(0.14))
+                        .fill(prominent ? themeManager.accentColor : actionColor.opacity(0.14))
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
