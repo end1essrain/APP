@@ -8,6 +8,7 @@ import Observation
 /// unless the user explicitly imports or shares a document.
 struct FilesView: View {
     @Environment(ThemeManager.self) private var themeManager
+    @EnvironmentObject private var tabBarStyleManager: TabBarStyleManager
     @State private var transferState = FilesTransferState()
     private static var workspace: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -17,6 +18,12 @@ struct FilesView: View {
     var body: some View {
         FilesDirectoryView(directory: Self.workspace, transferState: transferState, isRoot: true)
             .environment(themeManager)
+            .onChange(of: transferState.urls.isEmpty) { _, isEmpty in
+                tabBarStyleManager.isFileTransferActive = !isEmpty
+            }
+            .onDisappear {
+                tabBarStyleManager.isFileTransferActive = false
+            }
     }
 }
 
@@ -253,6 +260,7 @@ private struct FilesDirectoryView: View {
                 } label: {
                     rowLabel(url, folder: true, size: size)
                 }
+                .buttonStyle(.plain)
             } else {
                 Button { actionTarget = url } label: {
                     rowLabel(url, folder: false, size: size)
