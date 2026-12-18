@@ -311,6 +311,7 @@ private struct FilesDirectoryView: View {
                 Image(systemName: selectedPaths.contains(url.path) ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(selectedPaths.contains(url.path) ? themeManager.accentColor : themeManager.textSecondary)
+            }
         }
         .padding(10)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -611,7 +612,15 @@ private struct FilesDirectoryView: View {
                 }
 
                 for file in files {
-                    let relativePath = String(file.path.dropFirst(source.deletingLastPathComponent().path.count + 1))
+                    let relativePath: String
+                    if sources.count == 1 {
+                        relativePath = String(file.path.dropFirst(source.deletingLastPathComponent().path.count + 1))
+                    } else if isDir.boolValue {
+                        let innerPath = String(file.path.dropFirst(source.path.count + 1))
+                        relativePath = source.lastPathComponent + "/" + innerPath
+                    } else {
+                        relativePath = source.lastPathComponent
+                    }
                     try archive.addEntry(with: relativePath, fileURL: file, compressionMethod: .deflate)
                     addedEntries += 1
                 }
