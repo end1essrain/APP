@@ -61,17 +61,24 @@ struct SigningIPAPickerSheet: View {
                 .font(.app(size: 9.5))
                 .foregroundStyle(themeManager.textSecondary)
                 .multilineTextAlignment(.center)
-            Button {
-                onImportFile()
-                dismiss()
-            } label: {
-                Text("sign_from_files".localized)
-                    .font(.app(size: 11, weight: .semibold))
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .multilineTextAlignment(.center)
+            HStack {
+                Button {
+                    onImportFile()
+                    dismiss()
+                } label: {
+                    Text("sign_from_files".localized)
+                        .font(.app(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .fixedSize()
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 11)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color.black)
+                        )
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(themeManager.accentColor)
             .frame(maxWidth: .infinity, alignment: .center)
         }
         .frame(maxWidth: .infinity, alignment: .center)
