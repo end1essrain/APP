@@ -31,7 +31,7 @@ enum TabEnum: String, CaseIterable, Hashable, Identifiable {
         case .packages:   return "shippingbox.fill"
         case .files:      return "folder.fill"
         case .testflight: return "paperplane.fill"
-        case .sign:       return "pencil.and.scribble"
+        case .sign:       return "signature"
         case .search:     return "magnifyingglass.circle.fill"
         }
     }
