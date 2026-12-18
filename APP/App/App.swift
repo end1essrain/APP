@@ -157,11 +157,10 @@ struct LaunchScreenView: View {
             LiquidGlassBackdrop()
                 .ignoresSafeArea()
 
-            Image("AppLogo")
-                .resizable()
-                .scaledToFit()
+            Image(systemName: "appstore.fill")
+                .font(.system(size: 82, weight: .regular))
+                .foregroundStyle(themeManager.accentColor)
                 .frame(width: 100, height: 100)
-                .cornerRadius(24)
         }
     }
 }
