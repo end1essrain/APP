@@ -270,9 +270,7 @@ private struct FilesDirectoryView: View {
             }
         }
         .contextMenu {
-            if !folder {
-                ShareLink(item: url) { Label("分享", systemImage: "square.and.arrow.up") }
-            }
+            ShareLink(item: url) { Label("分享", systemImage: "square.and.arrow.up") }
             Button("选择", systemImage: "checkmark.circle") {
                 selectionMode = true
                 selectedPaths.insert(url.path)
