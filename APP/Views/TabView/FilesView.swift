@@ -35,7 +35,7 @@ private struct FilesDirectoryView: View {
     @State private var actionTarget: URL?
     @State private var selectionMode = false
     @State private var selectedPaths: Set<String> = []
-    @State private var transferURL: URL?
+    @State private var transferURLs: [URL] = []
     @State private var transferMode: FileTransferMode = .copy
     @State private var message: String?
 
@@ -154,7 +154,7 @@ private struct FilesDirectoryView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { selectionMode = false; selectedPaths.removeAll() }
                 }
-            } else if transferURL != nil {
+            } else if !transferURLs.isEmpty {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("粘贴到此处") { performTransfer() }
                 }
@@ -277,8 +277,8 @@ private struct FilesDirectoryView: View {
                 selectionMode = true
                 selectedPaths.insert(url.path)
             }
-            Button("复制", systemImage: "doc.on.doc") { transferURL = url; transferMode = .copy }
-            Button("移动", systemImage: "folder") { transferURL = url; transferMode = .move }
+            Button("复制", systemImage: "doc.on.doc") { transferURLs = [url]; transferMode = .copy }
+            Button("移动", systemImage: "folder") { transferURLs = [url]; transferMode = .move }
             Button("重命名", systemImage: "pencil") {
                 renameTarget = url
                 renameName = url.lastPathComponent
@@ -330,24 +330,27 @@ private struct FilesDirectoryView: View {
     }
 
     private func beginTransferForSelection(mode: FileTransferMode) {
-        guard let first = filteredItems.first(where: { selectedPaths.contains($0.path) }) else { return }
-        transferURL = first
+        let selected = filteredItems.filter { selectedPaths.contains($0.path) }
+        guard !selected.isEmpty else { return }
+        transferURLs = selected
         transferMode = mode
-        if selectedPaths.count > 1 {
-            message = "目前复制/移动操作一次处理一个项目，请先选择单个项目。"
-        }
+        selectionMode = false
+        selectedPaths.removeAll()
+        message = "已选择 \(selected.count) 个项目，请进入目标文件夹后点击「粘贴到此处」。"
     }
 
     private func performTransfer() {
-        guard let source = transferURL else { return }
-        let destination = uniqueURL(for: source.lastPathComponent)
+        guard !transferURLs.isEmpty else { return }
         do {
-            if transferMode == .copy {
-                try FileManager.default.copyItem(at: source, to: destination)
-            } else {
-                try FileManager.default.moveItem(at: source, to: destination)
+            for source in transferURLs {
+                let destination = uniqueURL(for: source.lastPathComponent)
+                if transferMode == .copy {
+                    try FileManager.default.copyItem(at: source, to: destination)
+                } else {
+                    try FileManager.default.moveItem(at: source, to: destination)
+                }
             }
-            transferURL = nil
+            transferURLs.removeAll()
             message = transferMode == .copy ? "复制完成。" : "移动完成。"
             refresh()
         } catch {
