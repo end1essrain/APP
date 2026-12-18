@@ -216,7 +216,7 @@ private struct FilesDirectoryView: View {
             Text(actionTarget?.lastPathComponent ?? "")
         }
         .confirmationDialog(
-            "删除此项目？"
+            "删除此项目？",
             isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
             titleVisibility: .visible
         ) {
@@ -270,7 +270,9 @@ private struct FilesDirectoryView: View {
             }
         }
         .contextMenu {
-            ShareLink(item: url) { Label("分享", systemImage: "square.and.arrow.up") }
+            if !folder {
+                ShareLink(item: url) { Label("分享", systemImage: "square.and.arrow.up") }
+            }
             Button("选择", systemImage: "checkmark.circle") {
                 selectionMode = true
                 selectedPaths.insert(url.path)
