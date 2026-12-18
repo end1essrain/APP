@@ -317,15 +317,17 @@ struct IPADetailsView: View {
     }
 
     private func centeredStatusLabel(_ title: String) -> some View {
-        HStack(spacing: 8) {
-            Spacer(minLength: 0)
-            Label(title, systemImage: "checkmark.circle.fill")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.green)
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
+        Text(title)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.green)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .multilineTextAlignment(.center)
+            .overlay(alignment: .leading) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.green)
+            }
+            .contentShape(Rectangle())
     }
 
     @ViewBuilder
@@ -351,13 +353,10 @@ struct IPADetailsView: View {
     }
 
     private func centeredActionLabel(_ title: String, systemImage: String) -> some View {
-        HStack(spacing: 8) {
-            Spacer(minLength: 0)
-            Label(title, systemImage: systemImage)
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
+        Text(title)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .multilineTextAlignment(.center)
+            .contentShape(Rectangle())
     }
 
     private func packageIdentitySection(_ details: IPADetails) -> some View {
