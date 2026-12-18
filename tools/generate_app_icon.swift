@@ -3,83 +3,136 @@ import CoreGraphics
 import Foundation
 
 let output = CommandLine.arguments.dropFirst().first ?? "APP/Resources/Assets.xcassets/AppIcon.appiconset/1024.png"
-let n = 1024
-let space = CGColorSpaceCreateDeviceRGB()
-guard let c = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { fatalError("No bitmap context") }
-c.setAllowsAntialiasing(true)
-c.setShouldAntialias(true)
+let size = 1024
+let colorSpace = CGColorSpaceCreateDeviceRGB()
+guard let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+    fatalError("Unable to create icon context")
+}
+context.setAllowsAntialiasing(true)
+context.setShouldAntialias(true)
 
-let colors = [
-    CGColor(red: 0.015, green: 0.16, blue: 0.78, alpha: 1),
-    CGColor(red: 0.00, green: 0.48, blue: 0.98, alpha: 1),
-    CGColor(red: 0.08, green: 0.86, blue: 0.98, alpha: 1)
-] as CFArray
-let gradient = CGGradient(colorsSpace: space, colors: colors, locations: [0, 0.52, 1])!
-c.drawLinearGradient(gradient, start: CGPoint(x: 0, y: 0), end: CGPoint(x: 1024, y: 1024), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+func path(_ rect: CGRect, radius: CGFloat) -> CGPath {
+    CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+}
+func gradient(_ colors: [CGColor], _ locations: [CGFloat], from start: CGPoint, to end: CGPoint, in rect: CGRect) {
+    let g = CGGradient(colorsSpace: colorSpace, colors: colors as CFArray, locations: locations)!
+    context.saveGState()
+    context.clip(to: rect)
+    context.drawLinearGradient(g, start: start, end: end, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+    context.restoreGState()
+}
+func stroke(_ points: [CGPoint], width: CGFloat, color: CGColor) {
+    let p = CGMutablePath()
+    guard let first = points.first else { return }
+    p.move(to: first)
+    for point in points.dropFirst() { p.addLine(to: point) }
+    context.addPath(p)
+    context.setStrokeColor(color)
+    context.setLineWidth(width)
+    context.setLineCap(.round)
+    context.setLineJoin(.round)
+    context.strokePath()
+}
+let white = CGColor(red: 0.96, green: 0.99, blue: 1, alpha: 1)
+let cyan = CGColor(red: 0.30, green: 0.94, blue: 1, alpha: 1)
+let blue = CGColor(red: 0.10, green: 0.48, blue: 1, alpha: 1)
 
-// Translucent glass ribbons.
-c.saveGState()
-c.setLineCap(.round)
-c.setLineWidth(100)
-c.setStrokeColor(CGColor(red: 0.78, green: 0.98, blue: 1, alpha: 0.22))
-let wave = CGMutablePath()
-wave.move(to: CGPoint(x: -100, y: 830))
-wave.addCurve(to: CGPoint(x: 1120, y: 970), control1: CGPoint(x: 250, y: 1110), control2: CGPoint(x: 780, y: 1080))
-c.addPath(wave); c.strokePath()
-c.setLineWidth(76)
-c.setStrokeColor(CGColor(red: 0.74, green: 0.95, blue: 1, alpha: 0.18))
-let wave2 = CGMutablePath()
-wave2.move(to: CGPoint(x: -100, y: 100))
-wave2.addCurve(to: CGPoint(x: 1120, y: 250), control1: CGPoint(x: 280, y: -40), control2: CGPoint(x: 760, y: 20))
-c.addPath(wave2); c.strokePath()
-c.restoreGState()
+// Deep, luminous blue base with a soft cyan horizon.
+gradient([
+    CGColor(red: 0.018, green: 0.055, blue: 0.22, alpha: 1),
+    CGColor(red: 0.025, green: 0.24, blue: 0.62, alpha: 1),
+    CGColor(red: 0.02, green: 0.68, blue: 0.88, alpha: 1)
+], [0, 0.55, 1], from: CGPoint(x: 100, y: 0), to: CGPoint(x: 900, y: 1024), in: CGRect(x: 0, y: 0, width: 1024, height: 1024))
 
-// Subtle translucent center panel.
-c.setFillColor(CGColor(red: 0.00, green: 0.12, blue: 0.58, alpha: 0.20))
-c.fillEllipse(in: CGRect(x: 90, y: 170, width: 850, height: 690))
+// Atmospheric halo behind the glass interface.
+context.saveGState()
+let halo = CGGradient(colorsSpace: colorSpace, colors: [
+    CGColor(red: 0.35, green: 0.94, blue: 1, alpha: 0.48),
+    CGColor(red: 0.20, green: 0.60, blue: 1, alpha: 0.12),
+    CGColor(red: 0.10, green: 0.40, blue: 1, alpha: 0)
+] as CFArray, locations: [0, 0.48, 1])!
+context.drawRadialGradient(halo, startCenter: CGPoint(x: 520, y: 540), startRadius: 30, endCenter: CGPoint(x: 520, y: 540), endRadius: 620, options: [])
+context.restoreGState()
 
-// Full developer-code glyph.
-c.saveGState()
-c.setStrokeColor(CGColor(red: 0.94, green: 0.99, blue: 1, alpha: 0.98))
-c.setLineWidth(78)
-c.setLineCap(.round)
-c.setLineJoin(.round)
-let left = CGMutablePath()
-left.move(to: CGPoint(x: 390, y: 690)); left.addLine(to: CGPoint(x: 225, y: 550)); left.addLine(to: CGPoint(x: 390, y: 410))
-c.addPath(left); c.strokePath()
-let right = CGMutablePath()
-right.move(to: CGPoint(x: 630, y: 690)); right.addLine(to: CGPoint(x: 795, y: 550)); right.addLine(to: CGPoint(x: 630, y: 410))
-c.addPath(right); c.strokePath()
-c.setLineWidth(72)
-let slash = CGMutablePath()
-slash.move(to: CGPoint(x: 555, y: 735)); slash.addLine(to: CGPoint(x: 470, y: 365))
-c.addPath(slash); c.strokePath()
-c.restoreGState()
+// Floating glass app window.
+let outer = path(CGRect(x: 126, y: 150, width: 772, height: 724), radius: 150)
+context.saveGState()
+context.setShadow(offset: CGSize(width: 0, height: 28), blur: 54, color: CGColor(red: 0, green: 0.025, blue: 0.12, alpha: 0.52))
+context.addPath(outer)
+context.setFillColor(CGColor(red: 0.82, green: 0.96, blue: 1, alpha: 0.17))
+context.fillPath()
+context.restoreGState()
+context.saveGState()
+context.addPath(outer)
+context.clip()
+gradient([
+    CGColor(red: 0.96, green: 1, blue: 1, alpha: 0.42),
+    CGColor(red: 0.48, green: 0.82, blue: 1, alpha: 0.13),
+    CGColor(red: 0.05, green: 0.24, blue: 0.66, alpha: 0.25)
+], [0, 0.38, 1], from: CGPoint(x: 300, y: 900), to: CGPoint(x: 720, y: 120), in: CGRect(x: 126, y: 150, width: 772, height: 724))
+context.setStrokeColor(CGColor(red: 0.92, green: 0.99, blue: 1, alpha: 0.72))
+context.setLineWidth(7)
+context.addPath(outer)
+context.strokePath()
 
-// Fountain pen nib and signature line.
-let nib = CGMutablePath()
-nib.move(to: CGPoint(x: 700, y: 365)); nib.addLine(to: CGPoint(x: 890, y: 560)); nib.addLine(to: CGPoint(x: 760, y: 730)); nib.addLine(to: CGPoint(x: 650, y: 560)); nib.closeSubpath()
-c.addPath(nib)
-c.setFillColor(CGColor(red: 0.94, green: 0.99, blue: 1, alpha: 0.98)); c.fillPath()
-c.setFillColor(CGColor(red: 0.02, green: 0.30, blue: 0.85, alpha: 1))
-c.fillEllipse(in: CGRect(x: 740, y: 555, width: 38, height: 38))
+// Glossy upper reflection.
+gradient([
+    CGColor(red: 1, green: 1, blue: 1, alpha: 0.34),
+    CGColor(red: 1, green: 1, blue: 1, alpha: 0.02)
+], [0, 1], from: CGPoint(x: 500, y: 870), to: CGPoint(x: 500, y: 620), in: CGRect(x: 130, y: 650, width: 764, height: 220))
+context.restoreGState()
 
-c.saveGState()
-c.setStrokeColor(CGColor(red: 0.98, green: 1, blue: 1, alpha: 0.98))
-c.setLineWidth(34); c.setLineCap(.round); c.setLineJoin(.round)
-let signature = CGMutablePath()
-signature.move(to: CGPoint(x: 150, y: 260))
-signature.addCurve(to: CGPoint(x: 320, y: 300), control1: CGPoint(x: 210, y: 430), control2: CGPoint(x: 360, y: 390))
-signature.addCurve(to: CGPoint(x: 410, y: 250), control1: CGPoint(x: 275, y: 200), control2: CGPoint(x: 360, y: 205))
-signature.addCurve(to: CGPoint(x: 560, y: 275), control1: CGPoint(x: 455, y: 325), control2: CGPoint(x: 500, y: 230))
-signature.addCurve(to: CGPoint(x: 870, y: 305), control1: CGPoint(x: 660, y: 350), control2: CGPoint(x: 770, y: 240))
-c.addPath(signature); c.strokePath()
-c.restoreGState()
+// Inner translucent terminal pane.
+let pane = path(CGRect(x: 202, y: 245, width: 620, height: 530), radius: 92)
+context.saveGState()
+context.addPath(pane)
+context.clip()
+gradient([
+    CGColor(red: 0.015, green: 0.10, blue: 0.36, alpha: 0.68),
+    CGColor(red: 0.02, green: 0.30, blue: 0.66, alpha: 0.48),
+    CGColor(red: 0.08, green: 0.72, blue: 0.88, alpha: 0.26)
+], [0, 0.58, 1], from: CGPoint(x: 300, y: 780), to: CGPoint(x: 760, y: 240), in: CGRect(x: 202, y: 245, width: 620, height: 530))
+context.restoreGState()
+context.addPath(pane)
+context.setStrokeColor(CGColor(red: 0.84, green: 0.97, blue: 1, alpha: 0.42))
+context.setLineWidth(5)
+context.strokePath()
 
-guard let image = c.makeImage() else { fatalError("Could not render icon") }
+// Terminal header and three luminous status lights.
+context.setFillColor(CGColor(red: 0.90, green: 0.98, blue: 1, alpha: 0.22))
+context.fill(CGRect(x: 250, y: 680, width: 524, height: 3))
+for (x, color) in [(270.0, cyan), (312.0, blue), (354.0, white)] {
+    context.setFillColor(color.copy(alpha: 0.94)!)
+    context.fillEllipse(in: CGRect(x: x, y: 713, width: 17, height: 17))
+}
+
+// Developer code glyph, with a soft luminous edge.
+context.saveGState()
+context.setShadow(offset: CGSize(width: 0, height: 0), blur: 28, color: CGColor(red: 0.34, green: 0.91, blue: 1, alpha: 0.72))
+stroke([CGPoint(x: 435, y: 590), CGPoint(x: 330, y: 500), CGPoint(x: 435, y: 410)], width: 62, color: white)
+stroke([CGPoint(x: 590, y: 590), CGPoint(x: 695, y: 500), CGPoint(x: 590, y: 410)], width: 62, color: white)
+stroke([CGPoint(x: 548, y: 620), CGPoint(x: 477, y: 380)], width: 58, color: cyan)
+context.restoreGState()
+
+// Small glass cursor/spark accent to suggest an active development workspace.
+let spark = CGMutablePath()
+spark.move(to: CGPoint(x: 742, y: 350))
+spark.addLine(to: CGPoint(x: 770, y: 414))
+spark.addLine(to: CGPoint(x: 834, y: 442))
+spark.addLine(to: CGPoint(x: 770, y: 470))
+spark.addLine(to: CGPoint(x: 742, y: 534))
+spark.addLine(to: CGPoint(x: 714, y: 470))
+spark.addLine(to: CGPoint(x: 650, y: 442))
+spark.addLine(to: CGPoint(x: 714, y: 414))
+spark.closeSubpath()
+context.addPath(spark)
+context.setFillColor(CGColor(red: 0.78, green: 0.98, blue: 1, alpha: 0.94))
+context.fillPath()
+
+guard let image = context.makeImage() else { fatalError("Unable to render app icon") }
 let bitmap = NSBitmapImageRep(cgImage: image)
-guard let png = bitmap.representation(using: .png, properties: [:]) else { fatalError("Could not encode PNG") }
+guard let png = bitmap.representation(using: .png, properties: [:]) else { fatalError("Unable to encode app icon") }
 let url = URL(fileURLWithPath: output)
 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
 try png.write(to: url, options: .atomic)
-print("Generated 1024x1024 AppIcon at \(url.path)")
+print("Generated liquid-glass developer AppIcon at \(url.path)")

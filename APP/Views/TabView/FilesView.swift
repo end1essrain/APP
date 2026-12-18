@@ -262,7 +262,7 @@ private struct FilesDirectoryView: View {
             titleVisibility: .visible
         ) {
             Button("覆盖") { resolveTransferConflict(.overwrite) }
-            Button("重命名后粘贴") { resolveTransferConflict(.rename) }
+            Button("重命名") { resolveTransferConflict(.rename) }
             Button("取消", role: .cancel) { resolveTransferConflict(.cancel) }
         } message: {
             Text(transferConflict?.lastPathComponent ?? "")
