@@ -144,7 +144,6 @@ private struct FilesDirectoryView: View {
                 }
             }
             .listStyle(.plain)
-            .hideFilesNavigationLinkIndicator()
             .scrollContentBackground(.hidden)
             .background(Color.clear)
         }
@@ -693,17 +692,6 @@ private struct FilesDirectoryView: View {
         } catch {
             try? FileManager.default.removeItem(at: destination)
             message = "解压失败：\(error.localizedDescription)"
-        }
-    }
-}
-
-private extension View {
-    @ViewBuilder
-    func hideFilesNavigationLinkIndicator() -> some View {
-        if #available(iOS 18.0, *) {
-            navigationLinkIndicatorVisibility(.hidden)
-        } else {
-            self
         }
     }
 }
