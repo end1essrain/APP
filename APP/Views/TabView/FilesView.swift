@@ -2,18 +2,20 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 import ZIPFoundation
+import Observation
 
 /// A private, local file workspace. All operations stay inside the app sandbox
 /// unless the user explicitly imports or shares a document.
 struct FilesView: View {
     @Environment(ThemeManager.self) private var themeManager
+    @State private var transferState = FilesTransferState()
     private static var workspace: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Files", isDirectory: true)
     }
 
     var body: some View {
-        FilesDirectoryView(directory: Self.workspace, isRoot: true)
+        FilesDirectoryView(directory: Self.workspace, isRoot: true, transferState: transferState)
             .environment(themeManager)
     }
 }
@@ -21,6 +23,7 @@ struct FilesView: View {
 private struct FilesDirectoryView: View {
     @Environment(ThemeManager.self) private var themeManager
     let directory: URL
+    let transferState: FilesTransferState
     var isRoot = false
 
     @State private var items: [URL] = []
@@ -35,8 +38,6 @@ private struct FilesDirectoryView: View {
     @State private var actionTarget: URL?
     @State private var selectionMode = false
     @State private var selectedPaths: Set<String> = []
-    @State private var transferURLs: [URL] = []
-    @State private var transferMode: FileTransferMode = .copy
     @State private var message: String?
 
     private var filteredItems: [URL] {
@@ -145,18 +146,7 @@ private struct FilesDirectoryView: View {
                     Button("全选") { selectedPaths = Set(filteredItems.map(\.path)) }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("复制所选", systemImage: "doc.on.doc") { beginTransferForSelection(mode: .copy) }
-                        Button("移动所选", systemImage: "folder") { beginTransferForSelection(mode: .move) }
-                        Button("删除所选", systemImage: "trash", role: .destructive) { deleteSelectedItems() }
-                    } label: { Image(systemName: "ellipsis.circle") }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { selectionMode = false; selectedPaths.removeAll() }
-                }
-            } else if !transferURLs.isEmpty {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("粘贴到此处") { performTransfer() }
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
@@ -172,6 +162,13 @@ private struct FilesDirectoryView: View {
                         .font(.system(size: 18, weight: .semibold))
                 }
                 .accessibilityLabel("更多文件选项")
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if selectionMode {
+                selectionActionBar
+            } else if !transferState.urls.isEmpty {
+                transferActionBar
             }
         }
         .fileImporter(
@@ -242,7 +239,6 @@ private struct FilesDirectoryView: View {
     @ViewBuilder
     private func fileRow(_ url: URL) -> some View {
         let folder = isDirectory(url)
-        let isZip = url.pathExtension.lowercased() == "zip"
         let size = fileSize(url)
         Group {
             if selectionMode {
@@ -252,7 +248,7 @@ private struct FilesDirectoryView: View {
                 .buttonStyle(.plain)
             } else if folder {
                 NavigationLink {
-                    FilesDirectoryView(directory: url)
+                    FilesDirectoryView(directory: url, transferState: transferState)
                         .environment(themeManager)
                 } label: {
                     rowLabel(url, folder: true, size: size)
@@ -268,6 +264,7 @@ private struct FilesDirectoryView: View {
             Button(role: .destructive) { deleteTarget = url } label: {
                 Label("删除", systemImage: "trash")
             }
+            .tint(.red)
         }
         .contextMenu {
             if !folder {
@@ -277,8 +274,9 @@ private struct FilesDirectoryView: View {
                 selectionMode = true
                 selectedPaths.insert(url.path)
             }
-            Button("复制", systemImage: "doc.on.doc") { transferURLs = [url]; transferMode = .copy }
-            Button("移动", systemImage: "folder") { transferURLs = [url]; transferMode = .move }
+            Button("复制", systemImage: "doc.on.doc") { beginTransfer([url], mode: .copy) }
+            Button("移动", systemImage: "folder") { beginTransfer([url], mode: .move) }
+            Button("压缩", systemImage: "archivebox") { createArchive(for: [url], archiveName: url.lastPathComponent + ".zip") }
             Button("重命名", systemImage: "pencil") {
                 renameTarget = url
                 renameName = url.lastPathComponent
@@ -313,11 +311,6 @@ private struct FilesDirectoryView: View {
                 Image(systemName: selectedPaths.contains(url.path) ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(selectedPaths.contains(url.path) ? themeManager.accentColor : themeManager.textSecondary)
-            } else if folder {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(themeManager.textSecondary.opacity(0.6))
-            }
         }
         .padding(10)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -329,29 +322,98 @@ private struct FilesDirectoryView: View {
         else { selectedPaths.insert(url.path) }
     }
 
+    private var selectionActionBar: some View {
+        HStack(spacing: 0) {
+            actionBarButton("复制", systemImage: "doc.on.doc") {
+                beginTransferForSelection(mode: .copy)
+            }
+            actionBarButton("移动", systemImage: "folder") {
+                beginTransferForSelection(mode: .move)
+            }
+            actionBarButton("压缩", systemImage: "archivebox") {
+                let selected = filteredItems.filter { selectedPaths.contains($0.path) }
+                guard !selected.isEmpty else { return }
+                createArchive(for: selected, archiveName: "压缩文件.zip")
+                selectionMode = false
+                selectedPaths.removeAll()
+            }
+            actionBarButton("删除", systemImage: "trash", tint: .red) {
+                deleteSelectedItems()
+            }
+            actionBarButton("取消", systemImage: "xmark") {
+                selectionMode = false
+                selectedPaths.removeAll()
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 10)
+        .background(.regularMaterial)
+    }
+
+    private var transferActionBar: some View {
+        HStack(spacing: 12) {
+            Text(transferState.mode == .copy ? "已复制 \(transferState.urls.count) 项" : "已选择移动 \(transferState.urls.count) 项")
+                .font(.app(size: 13, weight: .medium))
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Button("取消") { transferState.urls.removeAll() }
+                .font(.app(size: 14, weight: .medium))
+            Button("粘贴") { performTransfer() }
+                .font(.app(size: 14, weight: .semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 9)
+                .background(themeManager.accentColor, in: Capsule())
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.regularMaterial)
+    }
+
+    private func actionBarButton(
+        _ title: String,
+        systemImage: String,
+        tint: Color? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: systemImage).font(.system(size: 17, weight: .medium))
+                Text(title).font(.app(size: 10, weight: .medium))
+            }
+            .foregroundStyle(tint ?? themeManager.textPrimary)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func beginTransfer(_ urls: [URL], mode: FileTransferMode) {
+        transferState.urls = urls
+        transferState.mode = mode
+    }
+
     private func beginTransferForSelection(mode: FileTransferMode) {
         let selected = filteredItems.filter { selectedPaths.contains($0.path) }
         guard !selected.isEmpty else { return }
-        transferURLs = selected
-        transferMode = mode
+        beginTransfer(selected, mode: mode)
         selectionMode = false
         selectedPaths.removeAll()
-        message = "已选择 \(selected.count) 个项目，请进入目标文件夹后点击「粘贴到此处」。"
     }
 
     private func performTransfer() {
-        guard !transferURLs.isEmpty else { return }
+        guard !transferState.urls.isEmpty else { return }
         do {
-            for source in transferURLs {
+            for source in transferState.urls {
                 let destination = uniqueURL(for: source.lastPathComponent)
-                if transferMode == .copy {
+                if transferState.mode == .copy {
                     try FileManager.default.copyItem(at: source, to: destination)
                 } else {
                     try FileManager.default.moveItem(at: source, to: destination)
                 }
             }
-            transferURLs.removeAll()
-            message = transferMode == .copy ? "复制完成。" : "移动完成。"
+            transferState.urls.removeAll()
+            message = transferState.mode == .copy ? "复制完成。" : "移动完成。"
             refresh()
         } catch {
             message = "操作失败：\(error.localizedDescription)"
@@ -519,37 +581,52 @@ private struct FilesDirectoryView: View {
         }
     }
 
-    private func createArchive(for source: URL) {
-        let output = uniqueURL(for: source.lastPathComponent + ".zip")
+    private func createArchive(for sources: [URL], archiveName: String) {
+        guard !sources.isEmpty else { return }
+        let output = uniqueURL(for: archiveName)
         do {
             let archive = try Archive(url: output, accessMode: .create)
             let fm = FileManager.default
-            var files: [URL] = []
-            var isDir: ObjCBool = false
-            guard fm.fileExists(atPath: source.path, isDirectory: &isDir) else { throw CocoaError(.fileNoSuchFile) }
-            if isDir.boolValue {
-                if let enumerator = fm.enumerator(at: source, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) {
-                    for case let child as URL in enumerator where !isDirectory(child) {
-                        files.append(child)
-                    }
+            var addedEntries = 0
+
+            for source in sources {
+                var isDir: ObjCBool = false
+                guard fm.fileExists(atPath: source.path, isDirectory: &isDir) else {
+                    throw CocoaError(.fileNoSuchFile)
                 }
-            } else {
-                files = [source]
+
+                var files: [URL] = []
+                if isDir.boolValue {
+                    if let enumerator = fm.enumerator(
+                        at: source,
+                        includingPropertiesForKeys: [.isDirectoryKey],
+                        options: [.skipsHiddenFiles]
+                    ) {
+                        for case let child as URL in enumerator where !isDirectory(child) {
+                            files.append(child)
+                        }
+                    }
+                } else {
+                    files = [source]
+                }
+
+                for file in files {
+                    let relativePath = String(file.path.dropFirst(source.deletingLastPathComponent().path.count + 1))
+                    try archive.addEntry(with: relativePath, fileURL: file, compressionMethod: .deflate)
+                    addedEntries += 1
+                }
             }
-            guard !files.isEmpty else {
+
+            guard addedEntries > 0 else {
                 try? fm.removeItem(at: output)
-                message = "文件夹为空，没有可打包的文件。"
+                message = "所选项目为空，没有可压缩的文件。"
                 return
             }
-            for file in files {
-                let relative = String(file.path.dropFirst(source.deletingLastPathComponent().path.count + 1))
-                try archive.addEntry(with: relative, fileURL: file, compressionMethod: .deflate)
-            }
             refresh()
-            message = "已创建：\(output.lastPathComponent)"
+            message = "压缩完成：\(output.lastPathComponent)"
         } catch {
             try? FileManager.default.removeItem(at: output)
-            message = "打包失败：\(error.localizedDescription)"
+            message = "压缩失败：\(error.localizedDescription)"
         }
     }
 
@@ -595,6 +672,12 @@ private enum FileSortMode: String, CaseIterable, Identifiable {
         case .size: return "大小"
         }
     }
+}
+
+@Observable
+private final class FilesTransferState {
+    var urls: [URL] = []
+    var mode: FileTransferMode = .copy
 }
 
 private enum FileTransferMode {
