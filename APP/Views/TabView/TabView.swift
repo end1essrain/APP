@@ -177,19 +177,24 @@ struct TabbarView: View {
 
     private var standardTabView: some View {
         VStack(spacing: 0) {
-            ZStack {
-                ForEach(tabOrder.order, id: \.self) { tab in
-                    tabContent(for: tab)
-                        .opacity(selectedTab == tab ? 1 : 0)
-                        .allowsHitTesting(selectedTab == tab)
-                        .accessibilityHidden(selectedTab != tab)
-                }
+            tabPages
+            if !tabBarStyleManager.isFileTransferActive {
+                standardTabBar
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            standardTabBar
         }
         .animation(selectedTab == .sign ? nil : .easeInOut(duration: 0.14), value: selectedTab)
+    }
+
+    private var tabPages: some View {
+        ZStack {
+            ForEach(tabOrder.order, id: \.self) { tab in
+                tabContent(for: tab)
+                    .opacity(selectedTab == tab ? 1 : 0)
+                    .allowsHitTesting(selectedTab == tab)
+                    .accessibilityHidden(selectedTab != tab)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var standardTabBar: some View {
@@ -237,7 +242,7 @@ struct TabbarView: View {
             let barHeight = floatingEffectiveHeight(for: geo.size.width)
             let bottomPadding = floatingBottomPadding(safeAreaBottom: geo.safeAreaInsets.bottom)
             ZStack(alignment: .bottom) {
-                standardTabView
+                tabPages
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         Color.clear
                             .frame(height: tabBarStyleManager.isFileTransferActive ? 0 : max(0, barHeight + tabBarStyleManager.floatingConfig.bottomOffset))
