@@ -42,6 +42,9 @@ jobs:
           LATEST=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
           sudo xcode-select -s "$LATEST"
 
+      - name: Generate App Icon
+        run: swift tools/generate_app_icon.swift APP/Resources/Assets.xcassets/AppIcon.appiconset/1024.png
+
       - name: Check SwiftPM package references
         run: |
           if [ ! -f tools/check_package_refs.py ]; then
