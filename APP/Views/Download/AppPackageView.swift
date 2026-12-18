@@ -347,10 +347,9 @@ struct AppPackageView: View {
                         .font(.system(size: 11, weight: .semibold))
                 }
                 .foregroundStyle(.white)
-                .frame(width: 64, height: 64)
-                .background(Color.red, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .tint(.clear)
+            .tint(.red)
             .disabled(job?.state == .running)
         }
         .contextMenu {
@@ -425,10 +424,9 @@ struct AppPackageView: View {
                         .font(.system(size: 11, weight: .semibold))
                 }
                 .foregroundStyle(.white)
-                .frame(width: 64, height: 64)
-                .background(Color.red, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .tint(.clear)
+            .tint(.red)
         }
         .contextMenu {
             Button("分享已解密 IPA", systemImage: "square.and.arrow.up") {
