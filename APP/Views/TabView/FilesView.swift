@@ -17,20 +17,22 @@ struct FilesView: View {
     }
 
     var body: some View {
-        FilesDirectoryView(
-            directory: Self.workspace,
-            transferState: transferState,
-            isRoot: true,
-            onOpenDirectory: { navigationPath.append($0) }
-        )
-        .environment(themeManager)
-        .navigationDestination(for: URL.self) { directory in
+        NavigationStack(path: $navigationPath) {
             FilesDirectoryView(
-                directory: directory,
+                directory: Self.workspace,
                 transferState: transferState,
+                isRoot: true,
                 onOpenDirectory: { navigationPath.append($0) }
             )
             .environment(themeManager)
+            .navigationDestination(for: URL.self) { directory in
+                FilesDirectoryView(
+                    directory: directory,
+                    transferState: transferState,
+                    onOpenDirectory: { navigationPath.append($0) }
+                )
+                .environment(themeManager)
+            }
         }
     }
 }
