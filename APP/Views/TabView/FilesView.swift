@@ -354,7 +354,7 @@ private struct FilesDirectoryView: View {
             message = transferMode == .copy ? "复制完成。" : "移动完成。"
             refresh()
         } catch {
-            message = "操作失败：\\(error.localizedDescription)"
+            message = "操作失败：\(error.localizedDescription)"
         }
     }
 
@@ -366,7 +366,7 @@ private struct FilesDirectoryView: View {
             selectionMode = false
             refresh()
         } catch {
-            message = "删除失败：\\(error.localizedDescription)"
+            message = "删除失败：\(error.localizedDescription)"
         }
     }
 
@@ -380,7 +380,7 @@ private struct FilesDirectoryView: View {
                     TabRouter.shared.requested = .sign
                 }
             } catch {
-                await MainActor.run { message = "导入签名失败：\\(error.localizedDescription)" }
+                await MainActor.run { message = "导入签名失败：\(error.localizedDescription)" }
             }
         }
     }
@@ -392,7 +392,7 @@ private struct FilesDirectoryView: View {
                 try await SigningInstaller.install(ipaURL: url)
                 await MainActor.run { message = "已提交安装请求。" }
             } catch {
-                await MainActor.run { message = "安装失败：\\(error.localizedDescription)" }
+                await MainActor.run { message = "安装失败：\(error.localizedDescription)" }
             }
         }
     }
