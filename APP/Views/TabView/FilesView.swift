@@ -1,5 +1,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import UIKit
 import ZIPFoundation
 
 /// A private, local file workspace. All operations stay inside the app sandbox
@@ -86,7 +87,7 @@ private struct FilesDirectoryView: View {
                     }
                 } else {
                     Section {
-                        ForEach(filteredItems, id: \.standardizedFileURL) { url in
+                        ForEach(filteredItems, id: \.path) { url in
                             fileRow(url)
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
@@ -359,9 +360,7 @@ private struct FilesDirectoryView: View {
     private func createArchive(for source: URL) {
         let output = uniqueURL(for: source.lastPathComponent + ".zip")
         do {
-            guard let archive = Archive(url: output, accessMode: .create) else {
-                throw CocoaError(.fileWriteUnknown)
-            }
+            let archive = try Archive(url: output, accessMode: .create)
             let fm = FileManager.default
             var files: [URL] = []
             var isDir: ObjCBool = false
@@ -397,14 +396,12 @@ private struct FilesDirectoryView: View {
         let destination = uniqueURL(for: folderName)
         do {
             try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false)
-            guard let archive = Archive(url: source, accessMode: .read) else {
-                throw CocoaError(.fileReadCorruptFile)
-            }
+            let archive = try Archive(url: source, accessMode: .read)
             for entry in archive {
                 let path = entry.path
                 let components = path.split(separator: "/")
                 guard !path.hasPrefix("/"), !components.contains(".."), !components.contains(".") else {
-                    throw CocoaError(.fileReadInvalidFileName)
+                    throw Archive.ArchiveError.invalidEntryPath
                 }
                 let target = components.reduce(destination) { $0.appendingPathComponent(String($1)) }
                 if entry.type == .directory {
