@@ -60,6 +60,10 @@ final class TabBarStyleManager: ObservableObject {
         }
     }
 
+    /// Temporarily hides the custom/system tab bar while the file transfer
+    /// action bar is active, preventing the two bottom bars from overlapping.
+    @Published var isFileTransferActive = false
+
     private init() {
         if let saved = UserDefaults.standard.string(forKey: "TabBarStyle"),
            let style = TabBarStyle(rawValue: saved) {
