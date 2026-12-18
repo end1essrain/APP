@@ -56,11 +56,9 @@ enum TabEnum: String, CaseIterable, Hashable, Identifiable {
                     .environmentObject(tabBarStyleManager)
             }
         case .files:
-            NavigationStack {
-                FilesView()
-                    .environment(themeManager)
-                    .environmentObject(tabBarStyleManager)
-            }
+            FilesView()
+                .environment(themeManager)
+                .environmentObject(tabBarStyleManager)
         case .testflight:
             NavigationStack {
                 TestFlightDownloadView(showsCloseButton: false, showsNavigationStack: false)
