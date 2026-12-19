@@ -78,6 +78,24 @@ enum TabEnum: String, CaseIterable, Hashable, Identifiable {
     }
 }
 
+struct TabIconView: View {
+    let tab: TabEnum
+
+    var body: some View {
+        if tab == .sign {
+            Image(systemName: "seal.fill")
+                .overlay {
+                    Image(systemName: "pencil")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white)
+                        .rotationEffect(.degrees(-8))
+                }
+        } else {
+            Image(systemName: tab.icon)
+        }
+    }
+}
+
 struct TabIconBounce: ViewModifier {
     let isActive: Bool
 
@@ -202,7 +220,7 @@ struct TabbarView: View {
                     select(tab)
                 } label: {
                     VStack(spacing: 4) {
-                        Image(systemName: tab.icon)
+                        TabIconView(tab: tab)
                             .font(.system(size: 19, weight: selectedTab == tab ? .semibold : .regular))
                             .modifier(TabIconBounce(isActive: selectedTab == tab))
                         Text(tab.title)
@@ -367,7 +385,7 @@ struct TabbarView: View {
             select(tab)
         } label: {
             VStack(spacing: max(1, min(4, contentHeight * 0.07))) {
-                Image(systemName: tab.icon)
+                TabIconView(tab: tab)
                     .font(.system(size: min(22, contentHeight * 0.54), weight: selectedTab == tab ? .semibold : .regular))
                     .modifier(TabIconBounce(isActive: selectedTab == tab))
                     .scaleEffect(selectedTab == tab ? 1.06 : 1)
