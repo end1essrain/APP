@@ -11,6 +11,7 @@ private enum SettingsSection: Int, CaseIterable, Identifiable {
     case sound
     case island
     case download
+    case about
 
     var id: Int { rawValue }
 
@@ -1643,6 +1644,20 @@ extension SettingsView {
             settingsSection("download") {
                 card {
                     connectionsRow
+                }
+            }
+        case .about:
+            settingsSection("关于") {
+                card {
+                    HStack(spacing: 12) {
+                        SettingsIconBadge(systemName: "info.circle.fill", tint: themeManager.accentForeground)
+                        Text("本軟體由红贝傾情打造")
+                            .font(.app(size: 14))
+                            .foregroundStyle(themeManager.textPrimary)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
                 }
             }
         }
