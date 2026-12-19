@@ -84,9 +84,17 @@ struct TabIconView: View {
     let weight: Font.Weight
 
     var body: some View {
-        Image(systemName: tab.icon)
-            .font(.system(size: size, weight: weight))
-            .frame(width: size, height: size)
+        Group {
+            if tab == .sign {
+                Image("SigningTabIcon")
+                    .resizable()
+                    .scaledToFit()
+            } else {
+                Image(systemName: tab.icon)
+                    .font(.system(size: size, weight: weight))
+            }
+        }
+        .frame(width: size, height: size)
     }
 }
 
@@ -95,7 +103,11 @@ struct TabIconBounce: ViewModifier {
     let tab: TabEnum
 
     func body(content: Content) -> some View {
-        if #available(iOS 17.0, *) {
+        if tab == .sign {
+            content
+                .scaleEffect(isActive ? 1.12 : 1)
+                .animation(.spring(response: 0.28, dampingFraction: 0.58), value: isActive)
+        } else if #available(iOS 17.0, *) {
             content.symbolEffect(.bounce, value: isActive)
         } else {
             content
