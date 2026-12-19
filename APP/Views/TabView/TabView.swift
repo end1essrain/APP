@@ -90,6 +90,7 @@ struct TabIconView: View {
                     .renderingMode(.original)
                     .resizable()
                     .scaledToFit()
+                    .padding(size * 0.18)
             } else {
                 Image(systemName: tab.icon)
                     .font(.system(size: size, weight: weight))
@@ -232,7 +233,7 @@ struct TabbarView: View {
                         Text(tab.title)
                             .font(.app(size: 10, weight: selectedTab == tab ? .semibold : .regular))
                             .fixedSize(horizontal: true, vertical: false)
-                            .frame(height: 14, alignment: .center)
+                            .frame(height: 14, alignment: .bottom)
                             .lineLimit(1)
                     }
                     .foregroundStyle(selectedTab == tab ? themeManager.accentForeground : themeManager.textSecondary)
@@ -405,9 +406,8 @@ struct TabbarView: View {
                 Text(tab.title)
                     .font(.app(size: max(8, min(11, contentHeight * 0.25)), weight: selectedTab == tab ? .semibold : .regular))
                     .fixedSize(horizontal: true, vertical: false)
-                    .frame(height: 14, alignment: .center)
+                    .frame(height: 14, alignment: .bottom)
                     .foregroundStyle(selectedTab == tab ? themeManager.accentForeground : themeManager.textSecondary.opacity(0.85))
-                    .offset(x: 1)
                     .animation(.easeOut(duration: 0.13), value: selectedTab == tab)
             }
             .frame(maxWidth: .infinity)
