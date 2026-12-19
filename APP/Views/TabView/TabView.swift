@@ -85,10 +85,28 @@ struct TabIconView: View {
         if tab == .sign {
             Image(systemName: "seal.fill")
                 .overlay {
-                    Image(systemName: "pencil")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.white)
-                        .rotationEffect(.degrees(-8))
+                    GeometryReader { geometry in
+                        ZStack {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 10, weight: .black))
+                                .foregroundStyle(.white)
+                                .rotationEffect(.degrees(-8))
+                                .offset(x: -1, y: -2)
+
+                            Path { path in
+                                let width = geometry.size.width
+                                let height = geometry.size.height
+                                path.move(to: CGPoint(x: width * 0.43, y: height * 0.70))
+                                path.addCurve(
+                                    to: CGPoint(x: width * 0.88, y: height * 0.70),
+                                    control1: CGPoint(x: width * 0.56, y: height * 0.58),
+                                    control2: CGPoint(x: width * 0.72, y: height * 0.84)
+                                )
+                            }
+                            .stroke(.white, style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
+                        }
+                    }
+                    .allowsHitTesting(false)
                 }
         } else {
             Image(systemName: tab.icon)
