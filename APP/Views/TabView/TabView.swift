@@ -102,9 +102,14 @@ struct TabIconView: View {
 
 struct TabIconBounce: ViewModifier {
     let isActive: Bool
+    let tab: TabEnum
 
     func body(content: Content) -> some View {
-        if #available(iOS 17.0, *) {
+        if tab == .sign {
+            content
+                .scaleEffect(isActive ? 1.18 : 1)
+                .animation(.spring(response: 0.28, dampingFraction: 0.42), value: isActive)
+        } else if #available(iOS 17.0, *) {
             content.symbolEffect(.bounce, value: isActive)
         } else {
             content
@@ -229,7 +234,7 @@ struct TabbarView: View {
                             size: 19,
                             weight: selectedTab == tab ? .semibold : .regular
                         )
-                        .modifier(TabIconBounce(isActive: selectedTab == tab))
+                        .modifier(TabIconBounce(isActive: selectedTab == tab, tab: tab))
                         tabTitle(tab, fontSize: 10)
                     }
                     .foregroundStyle(selectedTab == tab ? themeManager.accentForeground : themeManager.textSecondary)
@@ -402,7 +407,7 @@ struct TabbarView: View {
                     size: min(22, contentHeight * 0.54),
                     weight: selectedTab == tab ? .semibold : .regular
                 )
-                .modifier(TabIconBounce(isActive: selectedTab == tab))
+                .modifier(TabIconBounce(isActive: selectedTab == tab, tab: tab))
                 .scaleEffect(selectedTab == tab ? 1.06 : 1)
                     .foregroundStyle(selectedTab == tab ? themeManager.accentForeground : themeManager.textSecondary.opacity(0.85))
                     .animation(.spring(response: 0.2, dampingFraction: 0.74), value: selectedTab == tab)
