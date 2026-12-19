@@ -87,7 +87,7 @@ struct TabIconView: View {
                 .renderingMode(.template)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 20, height: 20)
+                .frame(width: 22, height: 22)
         } else {
             Image(systemName: tab.icon)
         }
