@@ -90,7 +90,7 @@ struct TabIconView: View {
                     .renderingMode(.original)
                     .resizable()
                     .scaledToFit()
-                    .padding(size * 0.18)
+                    .padding(size * 0.08)
             } else {
                 Image(systemName: tab.icon)
                     .font(.system(size: size, weight: weight))
@@ -230,11 +230,7 @@ struct TabbarView: View {
                             weight: selectedTab == tab ? .semibold : .regular
                         )
                         .modifier(TabIconBounce(isActive: selectedTab == tab))
-                        Text(tab.title)
-                            .font(.app(size: 10, weight: selectedTab == tab ? .semibold : .regular))
-                            .fixedSize(horizontal: true, vertical: false)
-                            .frame(height: 14, alignment: .bottom)
-                            .lineLimit(1)
+                        tabTitle(tab, fontSize: 10)
                     }
                     .foregroundStyle(selectedTab == tab ? themeManager.accentForeground : themeManager.textSecondary)
                     .frame(maxWidth: .infinity)
@@ -386,6 +382,14 @@ struct TabbarView: View {
         }
     }
 
+    private func tabTitle(_ tab: TabEnum, fontSize: CGFloat) -> some View {
+        Text(tab.title)
+            .font(.app(size: fontSize, weight: selectedTab == tab ? .semibold : .regular))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .frame(height: 14, alignment: .center)
+    }
+
     private func tabButton(for tab: TabEnum, height: CGFloat) -> some View {
         let verticalPadding = max(4, min(10, height * 0.125))
         let contentHeight = max(12, height - verticalPadding * 2)
@@ -403,10 +407,7 @@ struct TabbarView: View {
                     .foregroundStyle(selectedTab == tab ? themeManager.accentForeground : themeManager.textSecondary.opacity(0.85))
                     .animation(.spring(response: 0.2, dampingFraction: 0.74), value: selectedTab == tab)
 
-                Text(tab.title)
-                    .font(.app(size: max(8, min(11, contentHeight * 0.25)), weight: selectedTab == tab ? .semibold : .regular))
-                    .fixedSize(horizontal: true, vertical: false)
-                    .frame(height: 14, alignment: .bottom)
+                tabTitle(tab, fontSize: max(8, min(11, contentHeight * 0.25)))
                     .foregroundStyle(selectedTab == tab ? themeManager.accentForeground : themeManager.textSecondary.opacity(0.85))
                     .animation(.easeOut(duration: 0.13), value: selectedTab == tab)
             }
