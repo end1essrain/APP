@@ -95,14 +95,12 @@ struct TabIconBounce: ViewModifier {
     let tab: TabEnum
 
     func body(content: Content) -> some View {
-        if tab == .sign {
-            content
-                .scaleEffect(isActive ? 1.18 : 1)
-                .animation(.spring(response: 0.28, dampingFraction: 0.42), value: isActive)
-        } else if #available(iOS 17.0, *) {
+        if #available(iOS 17.0, *) {
             content.symbolEffect(.bounce, value: isActive)
         } else {
             content
+                .scaleEffect(isActive ? 1.12 : 1)
+                .animation(.spring(response: 0.28, dampingFraction: 0.58), value: isActive)
         }
     }
 }
@@ -148,12 +146,8 @@ struct TabbarView: View {
         .onChange(of: router.requested) { _, newValue in
             guard let newValue else { return }
             router.requested = nil
-            if newValue == .sign {
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.72)) {
                 selectedTab = newValue
-            } else {
-                withAnimation(.spring(response: 0.18, dampingFraction: 0.65)) {
-                    selectedTab = newValue
-                }
             }
         }
         .onChange(of: themeManager.accentColor) {
@@ -197,7 +191,7 @@ struct TabbarView: View {
                 standardTabBar
             }
         }
-        .animation(selectedTab == .sign ? nil : .easeInOut(duration: 0.14), value: selectedTab)
+        .animation(.easeInOut(duration: 0.14), value: selectedTab)
     }
 
     private var tabPages: some View {
@@ -292,12 +286,8 @@ struct TabbarView: View {
             SoundEffects.play(.tab)
         }
         InteractionTiming.perform {
-            if tab == .sign {
+            withAnimation(.spring(response: 0.2, dampingFraction: 0.72)) {
                 selectedTab = tab
-            } else {
-                withAnimation(.spring(response: 0.2, dampingFraction: 0.74)) {
-                    selectedTab = tab
-                }
             }
         }
     }
@@ -398,11 +388,9 @@ struct TabbarView: View {
                     weight: selectedTab == tab ? .semibold : .regular
                 )
                 .modifier(TabIconBounce(isActive: selectedTab == tab, tab: tab))
-                .scaleEffect(selectedTab == tab ? 1.06 : 1)
                     .foregroundStyle(selectedTab == tab ? themeManager.accentForeground : themeManager.textSecondary.opacity(0.85))
-                    .animation(.spring(response: 0.2, dampingFraction: 0.74), value: selectedTab == tab)
 
-                tabTitle(tab, fontSize: max(8, min(11, contentHeight * 0.25)))
+                tabTitle(tab, fontSize: 10)
                     .foregroundStyle(selectedTab == tab ? themeManager.accentForeground : themeManager.textSecondary.opacity(0.85))
                     .animation(.easeOut(duration: 0.13), value: selectedTab == tab)
             }
