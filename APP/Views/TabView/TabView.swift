@@ -84,19 +84,9 @@ struct TabIconView: View {
     let weight: Font.Weight
 
     var body: some View {
-        Group {
-            if tab == .sign {
-                Image("SigningTabIcon")
-                    .renderingMode(.original)
-                    .resizable()
-                    .scaledToFit()
-                    .scaleEffect(1.06)
-            } else {
-                Image(systemName: tab.icon)
-                    .font(.system(size: size, weight: weight))
-            }
-        }
-        .frame(width: size, height: size)
+        Image(systemName: tab.icon)
+            .font(.system(size: size, weight: weight))
+            .frame(width: size, height: size)
     }
 }
 
