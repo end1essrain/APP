@@ -84,7 +84,7 @@ struct TabIconView: View {
     var body: some View {
         if tab == .sign {
             Image("SigningTabIcon")
-                .renderingMode(.template)
+                .renderingMode(.original)
                 .resizable()
                 .scaledToFit()
                 .frame(width: 22, height: 22)
