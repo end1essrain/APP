@@ -90,7 +90,6 @@ struct TabIconView: View {
                     .renderingMode(.original)
                     .resizable()
                     .scaledToFit()
-                    .padding(size * 0.08)
             } else {
                 Image(systemName: tab.icon)
                     .font(.system(size: size, weight: weight))
