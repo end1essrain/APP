@@ -80,17 +80,22 @@ enum TabEnum: String, CaseIterable, Hashable, Identifiable {
 
 struct TabIconView: View {
     let tab: TabEnum
+    let size: CGFloat
+    let weight: Font.Weight
 
     var body: some View {
-        if tab == .sign {
-            Image("SigningTabIcon")
-                .renderingMode(.original)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 30, height: 30)
-        } else {
-            Image(systemName: tab.icon)
+        Group {
+            if tab == .sign {
+                Image("SigningTabIcon")
+                    .renderingMode(.original)
+                    .resizable()
+                    .scaledToFit()
+            } else {
+                Image(systemName: tab.icon)
+                    .font(.system(size: size, weight: weight))
+            }
         }
+        .frame(width: size, height: size)
     }
 }
 
@@ -218,9 +223,12 @@ struct TabbarView: View {
                     select(tab)
                 } label: {
                     VStack(spacing: 4) {
-                        TabIconView(tab: tab)
-                            .font(.system(size: 19, weight: selectedTab == tab ? .semibold : .regular))
-                            .modifier(TabIconBounce(isActive: selectedTab == tab))
+                        TabIconView(
+                            tab: tab,
+                            size: 19,
+                            weight: selectedTab == tab ? .semibold : .regular
+                        )
+                        .modifier(TabIconBounce(isActive: selectedTab == tab))
                         Text(tab.title)
                             .font(.app(size: 10, weight: selectedTab == tab ? .semibold : .regular))
                             .fixedSize(horizontal: true, vertical: false)
@@ -384,10 +392,13 @@ struct TabbarView: View {
             select(tab)
         } label: {
             VStack(spacing: max(1, min(4, contentHeight * 0.07))) {
-                TabIconView(tab: tab)
-                    .font(.system(size: min(22, contentHeight * 0.54), weight: selectedTab == tab ? .semibold : .regular))
-                    .modifier(TabIconBounce(isActive: selectedTab == tab))
-                    .scaleEffect(selectedTab == tab ? 1.06 : 1)
+                TabIconView(
+                    tab: tab,
+                    size: min(22, contentHeight * 0.54),
+                    weight: selectedTab == tab ? .semibold : .regular
+                )
+                .modifier(TabIconBounce(isActive: selectedTab == tab))
+                .scaleEffect(selectedTab == tab ? 1.06 : 1)
                     .foregroundStyle(selectedTab == tab ? themeManager.accentForeground : themeManager.textSecondary.opacity(0.85))
                     .animation(.spring(response: 0.2, dampingFraction: 0.74), value: selectedTab == tab)
 
