@@ -519,8 +519,8 @@ final class SigningStore: ObservableObject {
             let value = normalizedFingerprint($0.fingerprint ?? "")
             return value.isEmpty ? nil : value
         })
-        if !certificateFingerprint.isEmpty, profileFingerprints.contains(certificateFingerprint) {
-            return true
+        if !certificateFingerprint.isEmpty, !profileFingerprints.isEmpty {
+            return profileFingerprints.contains(certificateFingerprint)
         }
         return !certificate.teamID.isEmpty && certificate.teamID == profile.teamID
     }
