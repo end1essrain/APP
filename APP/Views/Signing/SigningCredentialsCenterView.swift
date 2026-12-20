@@ -129,6 +129,7 @@ struct SigningCredentialsCenterView: View {
     @State private var sortOrder: SortOrder = .recent
     @State private var query = ""
     @State private var pendingDelete: PendingDelete?
+    @State private var showBundleImportSheet = false
     @State private var detailCertificate: SigningCertificate?
     @State private var checkingID: UUID?
     @State private var shareFile: ShareFile?
@@ -178,16 +179,9 @@ struct SigningCredentialsCenterView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
                         Button {
-                            dismiss()
-                            onImportCertificate()
+                            showBundleImportSheet = true
                         } label: {
-                            Label("sign_import_cert".localized, systemImage: "key.horizontal")
-                        }
-                        Button {
-                            dismiss()
-                            onImportProfile()
-                        } label: {
-                            Label("sign_import_profile".localized, systemImage: "doc.badge.gearshape")
+                            Label("导入证书（P12 + 描述文件）", systemImage: "key.horizontal")
                         }
                         Divider()
                         Button {
@@ -237,6 +231,20 @@ struct SigningCredentialsCenterView: View {
         }
         .sheet(item: $shareFile) { file in
             ActivityView(items: [file.url])
+        }
+        .sheet(isPresented: $showBundleImportSheet) {
+            CertificateBundleImportSheet { p12Data, p12Name, profileData, profileName, password, note in
+                _ = try store.importCredentialPair(
+                    p12Data: p12Data,
+                    p12FileName: p12Name,
+                    profileData: profileData,
+                    profileFileName: profileName,
+                    password: password,
+                    note: note
+                )
+                store.refresh()
+            }
+            .environment(themeManager)
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -543,8 +551,7 @@ struct SigningCredentialsCenterView: View {
                 icon: "key.horizontal",
                 actionTitle: "sign_import_cert".localized,
                 action: {
-                    dismiss()
-                    onImportCertificate()
+                    showBundleImportSheet = true
                 }
             )
         } else {
@@ -565,8 +572,7 @@ struct SigningCredentialsCenterView: View {
                 icon: "doc.badge.gearshape",
                 actionTitle: "sign_import_profile".localized,
                 action: {
-                    dismiss()
-                    onImportProfile()
+                    showBundleImportSheet = true
                 }
             )
         } else {
@@ -635,6 +641,12 @@ struct SigningCredentialsCenterView: View {
                         .foregroundStyle(themeManager.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                    if let note = certificate.note, !note.isEmpty {
+                        Text(note)
+                            .font(.app(size: 9))
+                            .foregroundStyle(themeManager.textTertiary)
+                            .lineLimit(1)
+                    }
                 }
 
                 Spacer(minLength: 4)
@@ -860,12 +872,6 @@ struct SigningCredentialsCenterView: View {
             shareFile = ShareFile(url: store.profileURL(for: profile))
         } label: {
             Label("sign_center_export_profile".localized, systemImage: "square.and.arrow.up")
-        }
-        Divider()
-        Button(role: .destructive) {
-            pendingDelete = .profile(profile)
-        } label: {
-            Label("delete".localized, systemImage: "trash")
         }
     }
 
