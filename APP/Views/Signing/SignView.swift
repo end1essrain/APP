@@ -538,7 +538,7 @@ struct SignView: SwiftUI.View {
                 Image(systemName: "wand.and.stars")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color.black)
-                Text("应用定制")
+                Text("基础")
                     .font(.app(size: 14, weight: .bold))
                     .foregroundStyle(Color.black)
                 Spacer(minLength: 0)
