@@ -83,14 +83,10 @@ struct TabIconView: View {
     let size: CGFloat
     let weight: Font.Weight
 
-    private var iconSize: CGFloat {
-        tab == .sign ? size * 1.2 : size
-    }
-
     var body: some View {
         Image(systemName: tab.icon)
-            .font(.system(size: iconSize, weight: weight))
-            .frame(width: iconSize, height: iconSize)
+            .font(.system(size: size, weight: weight))
+            .frame(width: size, height: size)
     }
 }
 
