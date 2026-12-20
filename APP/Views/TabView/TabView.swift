@@ -27,11 +27,11 @@ enum TabEnum: String, CaseIterable, Hashable, Identifiable {
     var icon: String {
         switch self {
         case .settings:  return "gearshape.fill"
-        case .downloads:  return "arrow.down.circle.fill"
+        case .downloads:  return "arrow.down.app.fill"
         case .packages:   return "shippingbox.fill"
         case .files:      return "folder.fill"
         case .testflight: return "paperplane.fill"
-        case .sign:       return "checkmark.seal.fill"
+        case .sign:       return "pencil.circle.fill"
         case .search:     return "magnifyingglass.circle.fill"
         }
     }
