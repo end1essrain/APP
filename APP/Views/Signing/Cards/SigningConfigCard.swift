@@ -218,32 +218,6 @@ struct SigningConfigCard: SwiftUI.View {
 
     private var credentialsContent: some SwiftUI.View {
         VStack(alignment: .leading, spacing: 10) {
-            SigningLabeledField(
-                title: "sign_bundle_id".localized,
-                text: $bundleID,
-                mono: true,
-                colorScheme: colorScheme
-            )
-
-            HStack {
-                Spacer(minLength: 4)
-                Button(action: onFillCertificateID) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "wand.and.stars")
-                            .font(.system(size: 8, weight: .bold))
-                        Text("sign_fill_from_profile".localized)
-                            .font(.app(size: 10, weight: .semibold))
-                    }
-                    .foregroundStyle(themeManager.accentForeground)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(accent.opacity(0.10)))
-                }
-                .buttonStyle(.plain)
-                .disabled(!hasProfile)
-                .opacity(hasProfile ? 1 : 0.45)
-            }
-
             if extensionIDOverrideActive {
                 extensionIDOverride
             }
@@ -277,21 +251,6 @@ struct SigningConfigCard: SwiftUI.View {
 
     private var customizeContent: some SwiftUI.View {
         VStack(alignment: .leading, spacing: 10) {
-            iconRow
-
-            SigningLabeledField(
-                title: "sign_display_name".localized,
-                text: $displayName,
-                mono: false,
-                colorScheme: colorScheme
-            )
-            SigningLabeledField(
-                title: "sign_version".localized,
-                text: $version,
-                mono: true,
-                colorScheme: colorScheme
-            )
-
             appearanceRow
             minimumOSRow
 
