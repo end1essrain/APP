@@ -350,7 +350,7 @@ struct SigningCredentialsCenterView: View {
 
             guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 throw NSError(domain: "RemoteCertificate", code: 12, userInfo: [
-                    NSLocalizedDescriptionKey: "代理服务器返回的数据格式无效（HTTP \\(http.statusCode)）。"
+                    NSLocalizedDescriptionKey: "代理服务器返回的数据格式无效（HTTP \(http.statusCode)）。"
                 ])
             }
 
@@ -392,7 +392,7 @@ struct SigningCredentialsCenterView: View {
             }
             if let status = payload["status"] as? String, status != "normal" {
                 throw NSError(domain: "RemoteCertificate", code: 16, userInfo: [
-                    NSLocalizedDescriptionKey: "证书状态为 \\(status)，暂不能导入。"
+                    NSLocalizedDescriptionKey: "证书状态为 \(status)，暂不能导入。"
                 ])
             }
 
@@ -417,8 +417,8 @@ struct SigningCredentialsCenterView: View {
                 .trimmingCharacters(in: .whitespacesAndNewlines))
                 .flatMap { $0.isEmpty ? nil : $0 } ?? "远程证书"
             let p12FileName = certificateName.hasSuffix(".p12")
-                ? certificateName : "\\(certificateName).p12"
-            let profileFileName = "\\(certificateName).mobileprovision"
+                ? certificateName : "\(certificateName).p12"
+            let profileFileName = "\(certificateName).mobileprovision"
 
             // 先解析两份文件，再导入，避免只导入其中一份。
             _ = try SigningParser.certificate(data: p12Data, password: password)
@@ -438,10 +438,10 @@ struct SigningCredentialsCenterView: View {
 
             let certificateID = payload["id"] as? String
             remoteCertificateMessage = certificateID.map {
-                "证书和描述文件已成功导入。\\n证书 ID：\\($0)"
+                "证书和描述文件已成功导入。\\n证书 ID：\($0)"
             } ?? "证书和描述文件已成功导入。"
         } catch {
-            remoteCertificateMessage = "远程获取失败：\\(error.localizedDescription)"
+            remoteCertificateMessage = "远程获取失败：\(error.localizedDescription)"
         }
         showRemoteCertificateAlert = true
     }
