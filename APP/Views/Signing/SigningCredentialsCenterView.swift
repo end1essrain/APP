@@ -990,10 +990,12 @@ struct SigningCredentialsCenterView: View {
     private func profiles(for certificate: SigningCertificate) -> [SigningProfile] {
         let fingerprint = normalizedFingerprint(certificate.fingerprint ?? "")
         return store.profiles.filter { profile in
-            if let certificates = profile.certificates,
-               !fingerprint.isEmpty,
-               certificates.contains(where: { normalizedFingerprint($0.fingerprint ?? "") == fingerprint }) {
-                return true
+            let profileFingerprints = Set((profile.certificates ?? []).compactMap {
+                let value = normalizedFingerprint($0.fingerprint ?? "")
+                return value.isEmpty ? nil : value
+            })
+            if !fingerprint.isEmpty, !profileFingerprints.isEmpty {
+                return profileFingerprints.contains(fingerprint)
             }
             return !certificate.teamID.isEmpty && profile.teamID == certificate.teamID
         }
@@ -1006,7 +1008,9 @@ struct SigningCredentialsCenterView: View {
         })
         return store.certificates.filter { certificate in
             let fingerprint = normalizedFingerprint(certificate.fingerprint ?? "")
-            if !fingerprint.isEmpty, profileFingerprints.contains(fingerprint) { return true }
+            if !fingerprint.isEmpty, !profileFingerprints.isEmpty {
+                return profileFingerprints.contains(fingerprint)
+            }
             return !profile.teamID.isEmpty && certificate.teamID == profile.teamID
         }
     }
