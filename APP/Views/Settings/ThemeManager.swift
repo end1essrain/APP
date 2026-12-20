@@ -865,7 +865,7 @@ class ThemeManager: @unchecked Sendable {
     private let themeChangeSubject = PassthroughSubject<Void, Never>()
     var themeDidChange: AnyPublisher<Void, Never> { themeChangeSubject.eraseToAnyPublisher() }
 
-    var selectedTheme: AppTheme = .dark {
+    var selectedTheme: AppTheme = .light {
         didSet {
             UserDefaults.standard.set(selectedTheme.rawValue, forKey: "Feather.userInterfaceStyle")
             accentForeground = readableAccent()
@@ -1051,7 +1051,7 @@ class ThemeManager: @unchecked Sendable {
         }
     }
 
-    var activePresetID: String? = UserDefaults.standard.string(forKey: "APP.activePreset") ?? "catppuccin-macchiato" {       didSet {
+    var activePresetID: String? = UserDefaults.standard.string(forKey: "APP.activePreset") {       didSet {
             if let activePresetID {
                 UserDefaults.standard.set(activePresetID, forKey: "APP.activePreset")
             } else {
