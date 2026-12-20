@@ -314,8 +314,8 @@ struct SignView: SwiftUI.View {
             }
             .revealOnAppear(delay: 0.0, offset: 10)
 
-            advancedSettingsButton
-                .revealOnAppear(delay: 0.03, offset: 10)
+            quickCustomizationCard
+                .revealOnAppear(delay: 0.02, offset: 10)
 
             SigningWizardStep(
                 title: "sign_pane_plugins".localized,
@@ -344,6 +344,9 @@ struct SignView: SwiftUI.View {
                 }
             }
             .revealOnAppear(delay: 0.04, offset: 10)
+
+            advancedSettingsButton
+                .revealOnAppear(delay: 0.05, offset: 10)
 
             SigningWizardStep(
                 title: "sign_step_sign".localized,
@@ -512,19 +515,112 @@ struct SignView: SwiftUI.View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 18, weight: .bold))
                 Text("sign_config_group_advanced".localized)
-                    .font(.app(size: 12.5, weight: .semibold))
+                    .font(.app(size: 16, weight: .bold))
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 14, weight: .bold))
             }
-            .foregroundStyle(themeManager.textSecondary)
-            .padding(.horizontal, 14)
-            .frame(height: 44)
+            .foregroundStyle(Color.black)
+            .padding(.horizontal, 16)
+            .frame(height: 50)
             .liquidGlassActionRounded(cornerRadius: 14)
         }
         .buttonStyle(ScaleButtonStyle())
+    }
+
+    private var quickCustomizationCard: some SwiftUI.View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 8) {
+                Image(systemName: "wand.and.stars")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.black)
+                Text("应用定制")
+                    .font(.app(size: 14, weight: .bold))
+                    .foregroundStyle(Color.black)
+                Spacer(minLength: 0)
+                if customization.iconData != nil {
+                    Button("清除图标") {
+                        customization.iconData = nil
+                    }
+                    .font(.app(size: 10, weight: .medium))
+                    .foregroundStyle(Color.secondary)
+                }
+            }
+
+            Button {
+                showIconImporter = true
+            } label: {
+                HStack(spacing: 10) {
+                    if let data = customization.iconData, let image = UIImage(data: data) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 38, height: 38)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    } else {
+                        Image(systemName: "app.badge")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(Color.black)
+                            .frame(width: 38, height: 38)
+                            .background(RoundedRectangle(cornerRadius: 9).fill(Color.black.opacity(0.06)))
+                    }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("自定义图标")
+                            .font(.app(size: 12, weight: .semibold))
+                            .foregroundStyle(Color.black)
+                        Text(customization.iconData == nil ? "点击选择图标文件" : "已选择自定义图标")
+                            .font(.app(size: 10))
+                            .foregroundStyle(Color.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Color.black)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            SigningLabeledField(
+                title: "sign_display_name".localized,
+                text: $displayName,
+                mono: false,
+                colorScheme: colorScheme
+            )
+            SigningLabeledField(
+                title: "sign_bundle_id".localized,
+                text: $bundleID,
+                mono: true,
+                colorScheme: colorScheme
+            )
+            HStack(spacing: 8) {
+                Button {
+                    fillCertificateIDFromProfile()
+                } label: {
+                    Label("sign_fill_from_profile".localized, systemImage: "wand.and.stars")
+                        .font(.app(size: 10, weight: .semibold))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Color.black)
+                .disabled(profile == nil)
+
+                Spacer(minLength: 0)
+            }
+            SigningLabeledField(
+                title: "sign_version".localized,
+                text: $version,
+                mono: true,
+                colorScheme: colorScheme
+            )
+        }
+        .padding(13)
+        .liquidGlassSurface(cornerRadius: AppCorner.r(16), clear: true, live: true)
+        .overlay(
+            RoundedRectangle(cornerRadius: AppCorner.r(16), style: .continuous)
+                .strokeBorder(themeManager.subtleFill(0.06), lineWidth: 0.5)
+        )
     }
 
     private var configureSection: some SwiftUI.View {
@@ -758,19 +854,8 @@ struct SignView: SwiftUI.View {
             }
         }
         .sheet(isPresented: $showCredentialsCenter) {
-            SigningCredentialsCenterView(
-                onImportCertificate: {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        showCertificateImporter = true
-                    }
-                },
-                onImportProfile: {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        showProfileImporter = true
-                    }
-                }
-            )
-            .environment(themeManager)
+            SigningCredentialsCenterView()
+                .environment(themeManager)
         }
         .sheet(isPresented: $showAdvancedSettings) {
             NavigationStack {
@@ -924,26 +1009,14 @@ struct SignView: SwiftUI.View {
                 ) {
                     CenteredChoiceRow(
                         icon: "key.horizontal.fill",
-                        title: "sign_import_cert".localized,
-                        subtitle: "sign_identity_import_cert_hint".localized,
+                        title: "导入证书（P12 + 描述文件）",
+                        subtitle: "一次选择两份文件，填写密码和备注后统一保存",
                         tint: accent
                     ) {
                         showIdentityImportMenu = false
                         Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 250_000_000)
-                            showCertificateImporter = true
-                        }
-                    }
-                    CenteredChoiceRow(
-                        icon: "doc.badge.gearshape",
-                        title: "sign_import_profile".localized,
-                        subtitle: "sign_identity_import_profile_hint".localized,
-                        tint: .cyan
-                    ) {
-                        showIdentityImportMenu = false
-                        Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: 250_000_000)
-                            showProfileImporter = true
+                            showCredentialsCenter = true
                         }
                     }
                 }
@@ -989,14 +1062,14 @@ struct SignView: SwiftUI.View {
                 SoundEffects.play(.pop)
                 showAdvancedSettings = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                    showCertificateImporter = true
+                    showCredentialsCenter = true
                 }
             },
             onImportProfile: {
                 SoundEffects.play(.pop)
                 showAdvancedSettings = false
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                    showProfileImporter = true
+                    showCredentialsCenter = true
                 }
             },
             onDeleteCertificate: {
