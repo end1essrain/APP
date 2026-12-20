@@ -24,9 +24,6 @@ struct SigningActionCard: SwiftUI.View {
                             .progressViewStyle(.circular)
                             .tint(.white)
                             .scaleEffect(0.85)
-                    } else {
-                        Image(systemName: "signature")
-                            .font(.system(size: 15, weight: .bold))
                     }
                     Text(isRunning ? "sign_running".localized : "sign_start".localized)
                         .font(.app(size: 15, weight: .bold))
