@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import UIKit
 import ZsignSwift
@@ -357,6 +358,8 @@ struct SigningCredentialsCenterView: View {
 
             let p12FileName = (payload["p12_filename"] as? String)
                 ?? (payload["p12_name"] as? String)
+                ?? (payload["p12_file_name"] as? String)
+                ?? (payload["p12FileName"] as? String)
                 ?? (payload["filename"] as? String)
                 ?? "远程证书.p12"
             let password = Self.passwordFromP12FileName(p12FileName) ?? "1"
@@ -378,7 +381,7 @@ struct SigningCredentialsCenterView: View {
             store.refresh()
             remoteCertificateMessage = "证书和描述文件已成功导入。"
         } catch {
-            remoteCertificateMessage = "远程获取失败：\\(error.localizedDescription)"
+            remoteCertificateMessage = "远程获取失败：\(error.localizedDescription)"
         }
         showRemoteCertificateAlert = true
     }
