@@ -131,6 +131,9 @@ struct SigningCredentialsCenterView: View {
     @State private var detailCertificate: SigningCertificate?
     @State private var checkingID: UUID?
     @State private var shareFile: ShareFile?
+    @State private var isFetchingRemoteCertificate = false
+    @State private var showRemoteCertificateAlert = false
+    @State private var remoteCertificateMessage = ""
     @AppStorage("signingDeviceUDID") private var currentDeviceUDID = ""
 
     var body: some View {
@@ -187,6 +190,12 @@ struct SigningCredentialsCenterView: View {
                         }
                         Divider()
                         Button {
+                            Task { await fetchRemoteCertificate() }
+                        } label: {
+                            Label(isFetchingRemoteCertificate ? "正在获取…" : "远程获取证书", systemImage: "icloud.and.arrow.down")
+                        }
+                        .disabled(isFetchingRemoteCertificate)
+                        Button {
                             SoundEffects.play(.scan)
                             store.refresh()
                         } label: {
@@ -230,6 +239,11 @@ struct SigningCredentialsCenterView: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .alert("远程获取证书", isPresented: $showRemoteCertificateAlert) {
+            Button("好", role: .cancel) { }
+        } message: {
+            Text(remoteCertificateMessage)
+        }
         .onAppear {
             if store.certificates.isEmpty, !store.profiles.isEmpty {
                 tab = .profiles
@@ -288,6 +302,97 @@ struct SigningCredentialsCenterView: View {
             }
             .buttonStyle(.plain)
         }
+    }
+
+    @MainActor
+    private func fetchRemoteCertificate() async {
+        guard !isFetchingRemoteCertificate else { return }
+        let rawUDID = currentDeviceUDID.isEmpty
+            ? (SigningDeviceUDID.embeddedProvisionedDeviceUDID() ?? "")
+            : currentDeviceUDID
+        let udid = SigningDeviceUDID.normalized(rawUDID)
+        guard SigningDeviceUDID.isValid(udid) else {
+            remoteCertificateMessage = "无法自动读取本机 UDID，请先完成设备 UDID 获取后重试。"
+            showRemoteCertificateAlert = true
+            return
+        }
+
+        isFetchingRemoteCertificate = true
+        defer { isFetchingRemoteCertificate = false }
+
+        do {
+            var request = URLRequest(url: URL(string: "https://iggos.suios.cn/api/index/pai")!)
+            request.httpMethod = "POST"
+            request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
+            var components = URLComponents()
+            components.queryItems = [URLQueryItem(name: "udid", value: udid)]
+            request.httpBody = components.percentEncodedQuery?.data(using: .utf8)
+
+            let (responseData, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                throw NSError(domain: "RemoteCertificate", code: 1, userInfo: [NSLocalizedDescriptionKey: "远程服务器响应异常"])
+            }
+            guard let json = try JSONSerialization.jsonObject(with: responseData) as? [String: Any],
+                  (json["code"] as? Int) == 1,
+                  let payload = (json["data"] as? [String: Any]) ?? (json["certificate"] as? [String: Any]) else {
+                let json = (try? JSONSerialization.jsonObject(with: responseData)) as? [String: Any]
+                throw NSError(domain: "RemoteCertificate", code: 2, userInfo: [NSLocalizedDescriptionKey: (json?["msg"] as? String) ?? "没有查询到该设备的有效证书"])
+            }
+
+            func decodedData(_ keys: [String]) -> Data? {
+                for key in keys {
+                    if let value = payload[key] as? String,
+                       let data = Data(base64Encoded: value, options: [.ignoreUnknownCharacters]),
+                       !data.isEmpty {
+                        return data
+                    }
+                }
+                return nil
+            }
+
+            guard let p12Data = decodedData(["p12", "p12_data"]),
+                  let profileData = decodedData(["mobileprovision", "mobile_provision", "profile"]) else {
+                throw NSError(domain: "RemoteCertificate", code: 3, userInfo: [NSLocalizedDescriptionKey: "接口返回不完整，缺少 P12 或描述文件"])
+            }
+
+            let p12FileName = (payload["p12_filename"] as? String)
+                ?? (payload["p12_name"] as? String)
+                ?? (payload["filename"] as? String)
+                ?? "远程证书.p12"
+            let password = Self.passwordFromP12FileName(p12FileName) ?? "1"
+
+            // Validate both files before changing the local certificate store.
+            _ = try SigningParser.certificate(data: p12Data, password: password)
+            _ = try SigningParser.profile(data: profileData)
+
+            _ = try store.importCertificate(
+                data: p12Data,
+                originalFileName: p12FileName,
+                password: password,
+                displayName: (p12FileName as NSString).deletingPathExtension
+            )
+            _ = try store.importProfile(
+                data: profileData,
+                originalFileName: (payload["mobileprovision_filename"] as? String) ?? "远程描述文件.mobileprovision"
+            )
+            store.refresh()
+            remoteCertificateMessage = "证书和描述文件已成功导入。"
+        } catch {
+            remoteCertificateMessage = "远程获取失败：\\(error.localizedDescription)"
+        }
+        showRemoteCertificateAlert = true
+    }
+
+    private static func passwordFromP12FileName(_ fileName: String) -> String? {
+        let pattern = "(?:密码|password)[\\s_：:=.-]*([A-Za-z0-9!@#$%^&*+.-]+)"
+        guard let range = fileName.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else {
+            return nil
+        }
+        let matched = String(fileName[range])
+        guard let capture = matched.range(of: "[A-Za-z0-9!@#$%^&*+.-]+$", options: .regularExpression) else {
+            return nil
+        }
+        return String(matched[capture])
     }
 
     private func summaryTile(count: Int, title: String, icon: String, color: Color) -> some SwiftUI.View {
