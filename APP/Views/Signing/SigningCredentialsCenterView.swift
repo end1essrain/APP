@@ -135,8 +135,6 @@ struct SigningCredentialsCenterView: View {
     @State private var isFetchingRemoteCertificate = false
     @State private var showRemoteCertificateAlert = false
     @State private var remoteCertificateMessage = ""
-    @State private var showRemoteTokenPrompt = false
-    @State private var remoteTokenInput = ""
     @AppStorage("signingDeviceUDID") private var currentDeviceUDID = ""
 
     var body: some View {
@@ -199,13 +197,6 @@ struct SigningCredentialsCenterView: View {
                         }
                         .disabled(isFetchingRemoteCertificate)
                         Button {
-                            KeychainService.secureStore.remove("remote_certificate_api_token")
-                            remoteTokenInput = ""
-                            showRemoteTokenPrompt = true
-                        } label: {
-                            Label("重新输入 API Token", systemImage: "key")
-                        }
-                        Button {
                             SoundEffects.play(.scan)
                             store.refresh()
                         } label: {
@@ -246,47 +237,6 @@ struct SigningCredentialsCenterView: View {
         }
         .sheet(item: $shareFile) { file in
             ActivityView(items: [file.url])
-        }
-        .sheet(isPresented: $showRemoteTokenPrompt) {
-            NavigationStack {
-                Form {
-                    Section {
-                        SecureField("请输入 API Token", text: $remoteTokenInput)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                    } footer: {
-                        Text("Token 仅保存在本机 Keychain，用于远程获取证书。")
-                    }
-                }
-                .navigationTitle("远程获取证书")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("取消") {
-                            remoteTokenInput = ""
-                            showRemoteTokenPrompt = false
-                        }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("保存并获取") {
-                            let token = remoteTokenInput.trimmingCharacters(in: .whitespacesAndNewlines)
-                            guard !token.isEmpty else { return }
-                            guard KeychainService.secureStore.set(token, for: "remote_certificate_api_token") else {
-                                remoteCertificateMessage = "Token 保存失败，请检查设备钥匙串状态后重试。"
-                                showRemoteTokenPrompt = false
-                                showRemoteCertificateAlert = true
-                                return
-                            }
-                            remoteTokenInput = ""
-                            showRemoteTokenPrompt = false
-                            Task { await fetchRemoteCertificate() }
-                        }
-                        .disabled(remoteTokenInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-            }
-            .presentationDetents([.medium])
-            .presentationDragIndicator(.visible)
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -358,6 +308,10 @@ struct SigningCredentialsCenterView: View {
     @MainActor
     private func fetchRemoteCertificate() async {
         guard !isFetchingRemoteCertificate else { return }
+
+        // 清理旧版本保存在本机钥匙串中的证书平台 Token。
+        KeychainService.secureStore.remove("remote_certificate_api_token")
+
         let rawUDID = currentDeviceUDID.isEmpty
             ? (SigningDeviceUDID.embeddedProvisionedDeviceUDID() ?? "")
             : currentDeviceUDID
@@ -368,46 +322,36 @@ struct SigningCredentialsCenterView: View {
             return
         }
 
-        guard let token = KeychainService.secureStore.string(for: "remote_certificate_api_token"),
-              !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            remoteTokenInput = ""
-            showRemoteTokenPrompt = true
-            return
-        }
-
         isFetchingRemoteCertificate = true
         defer { isFetchingRemoteCertificate = false }
 
         do {
-            // The service authenticates with the token query parameter. Do not send
-            // the token in custom headers or multipart form data.
-            func requestCertificate(endpoint: String) async throws -> [String: Any] {
-                var components = URLComponents(string: "https://cert.suyunc.com/api/\(endpoint)")!
-                components.queryItems = [
-                    URLQueryItem(name: "token", value: token),
-                    URLQueryItem(name: "udid", value: udid)
-                ]
-                guard let url = components.url else {
-                    throw NSError(domain: "RemoteCertificate", code: 10, userInfo: [
-                        NSLocalizedDescriptionKey: "无法生成证书请求地址。"
-                    ])
-                }
+            // APP 只向 Cloudflare Worker 提交 UDID。
+            // 证书平台 Token 仅保存在 Worker 的加密 Secret 中。
+            guard let url = URL(string: "https://cert-api-proxy.hongchadaren.workers.dev/") else {
+                throw NSError(domain: "RemoteCertificate", code: 10, userInfo: [
+                    NSLocalizedDescriptionKey: "代理服务器地址无效。"
+                ])
+            }
 
-                var request = URLRequest(url: url)
-                request.httpMethod = "GET"
-                request.timeoutInterval = 30
-                let (data, response) = try await URLSession.shared.data(for: request)
-                guard let http = response as? HTTPURLResponse else {
-                    throw NSError(domain: "RemoteCertificate", code: 11, userInfo: [
-                        NSLocalizedDescriptionKey: "无法读取服务器响应。"
-                    ])
-                }
-                guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    throw NSError(domain: "RemoteCertificate", code: 12, userInfo: [
-                        NSLocalizedDescriptionKey: "服务器返回的数据格式无效（HTTP \(http.statusCode)）。"
-                    ])
-                }
-                return json
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            request.timeoutInterval = 45
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.httpBody = try JSONSerialization.data(withJSONObject: ["udid": udid])
+
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw NSError(domain: "RemoteCertificate", code: 11, userInfo: [
+                    NSLocalizedDescriptionKey: "无法读取代理服务器响应。"
+                ])
+            }
+
+            guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+                throw NSError(domain: "RemoteCertificate", code: 12, userInfo: [
+                    NSLocalizedDescriptionKey: "代理服务器返回的数据格式无效（HTTP \\(http.statusCode)）。"
+                ])
             }
 
             func businessCode(_ json: [String: Any]) -> Int {
@@ -423,45 +367,32 @@ struct SigningCredentialsCenterView: View {
                     ?? "远程获取失败（未提供错误信息）。"
             }
 
-            // Read-only lookup first. Only the explicit "device not found" result
-            // is allowed to fall through to adddevice, which can consume a slot.
-            var result = try await requestCertificate(endpoint: "getCertificate")
-            if businessCode(result) != 1 {
-                let lookupError = responseMessage(result)
-                let normalizedError = lookupError.lowercased()
-                let isDeviceMissing = lookupError.contains("UDID不存在")
-                    || lookupError.contains("无正常设备")
-                    || normalizedError.contains("device not found")
-                    || normalizedError.contains("udid not found")
+            guard (200..<300).contains(http.statusCode) else {
+                throw NSError(domain: "RemoteCertificate", code: http.statusCode, userInfo: [
+                    NSLocalizedDescriptionKey: responseMessage(result)
+                ])
+            }
 
-                guard isDeviceMissing else {
-                    throw NSError(domain: "RemoteCertificate", code: 13, userInfo: [
-                        NSLocalizedDescriptionKey: "证书查询失败：\(lookupError)"
-                    ])
-                }
-
-                result = try await requestCertificate(endpoint: "adddevice")
-                guard businessCode(result) == 1 else {
-                    throw NSError(domain: "RemoteCertificate", code: 14, userInfo: [
-                        NSLocalizedDescriptionKey: "设备证书申请失败：\(responseMessage(result))"
-                    ])
-                }
+            guard businessCode(result) == 1 else {
+                throw NSError(domain: "RemoteCertificate", code: 13, userInfo: [
+                    NSLocalizedDescriptionKey: responseMessage(result)
+                ])
             }
 
             guard let payload = result["data"] as? [String: Any] else {
-                throw NSError(domain: "RemoteCertificate", code: 15, userInfo: [
+                throw NSError(domain: "RemoteCertificate", code: 14, userInfo: [
                     NSLocalizedDescriptionKey: "接口报告成功，但没有返回证书数据。"
                 ])
             }
 
             if let state = payload["state"] as? Bool, !state {
-                throw NSError(domain: "RemoteCertificate", code: 16, userInfo: [
+                throw NSError(domain: "RemoteCertificate", code: 15, userInfo: [
                     NSLocalizedDescriptionKey: "该证书当前不可用，未导入本地证书库。"
                 ])
             }
             if let status = payload["status"] as? String, status != "normal" {
-                throw NSError(domain: "RemoteCertificate", code: 17, userInfo: [
-                    NSLocalizedDescriptionKey: "证书状态为 \(status)，暂不能导入。"
+                throw NSError(domain: "RemoteCertificate", code: 16, userInfo: [
+                    NSLocalizedDescriptionKey: "证书状态为 \\(status)，暂不能导入。"
                 ])
             }
 
@@ -476,7 +407,7 @@ struct SigningCredentialsCenterView: View {
 
             guard let p12Data = decodedData("p12"),
                   let profileData = decodedData("mobileprovision") else {
-                throw NSError(domain: "RemoteCertificate", code: 18, userInfo: [
+                throw NSError(domain: "RemoteCertificate", code: 17, userInfo: [
                     NSLocalizedDescriptionKey: "接口未返回完整证书：缺少 P12 或描述文件。"
                 ])
             }
@@ -486,11 +417,10 @@ struct SigningCredentialsCenterView: View {
                 .trimmingCharacters(in: .whitespacesAndNewlines))
                 .flatMap { $0.isEmpty ? nil : $0 } ?? "远程证书"
             let p12FileName = certificateName.hasSuffix(".p12")
-                ? certificateName : "\(certificateName).p12"
-            let profileFileName = "\(certificateName).mobileprovision"
+                ? certificateName : "\\(certificateName).p12"
+            let profileFileName = "\\(certificateName).mobileprovision"
 
-            // Parse both files before importing either one, so a malformed pair
-            // cannot leave a half-imported remote credential set.
+            // 先解析两份文件，再导入，避免只导入其中一份。
             _ = try SigningParser.certificate(data: p12Data, password: password)
             _ = try SigningParser.profile(data: profileData)
 
@@ -508,13 +438,14 @@ struct SigningCredentialsCenterView: View {
 
             let certificateID = payload["id"] as? String
             remoteCertificateMessage = certificateID.map {
-                "证书和描述文件已成功导入。\n证书 ID：\($0)"
+                "证书和描述文件已成功导入。\\n证书 ID：\\($0)"
             } ?? "证书和描述文件已成功导入。"
         } catch {
-            remoteCertificateMessage = "远程获取失败：\(error.localizedDescription)"
+            remoteCertificateMessage = "远程获取失败：\\(error.localizedDescription)"
         }
         showRemoteCertificateAlert = true
     }
+
     private func summaryTile(count: Int, title: String, icon: String, color: Color) -> some SwiftUI.View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
