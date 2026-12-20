@@ -426,14 +426,19 @@ struct CertificateBundleImportSheet: View {
                 }
             }
         }
-        .fileImporter(
-            isPresented: $showFileImporter,
-            allowedContentTypes: [.item],
-            allowsMultipleSelection: false
-        ) { result in
-            guard let activePicker else { return }
-            loadFile(result, isP12: activePicker == .p12)
-            self.activePicker = nil
+        .sheet(isPresented: $showFileImporter) {
+            CertificateFilePicker { url in
+                let isP12: Bool
+                switch activePicker {
+                case .p12: isP12 = true
+                case .profile: isP12 = false
+                case .none: return
+                }
+                loadImportedFile(url, isP12: isP12)
+                activePicker = nil
+                showFileImporter = false
+            }
+            .ignoresSafeArea()
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -476,38 +481,32 @@ struct CertificateBundleImportSheet: View {
         .buttonStyle(.plain)
     }
 
-    private func loadFile(_ result: Result<[URL], Error>, isP12: Bool) {
-        switch result {
-        case .success(let urls):
-            guard let url = urls.first else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let expectedExtension = isP12 ? "p12" : "mobileprovision"
-                guard url.pathExtension.lowercased() == expectedExtension else {
-                    errorMessage = isP12
-                        ? "请选择 .p12 格式的证书文件。"
-                        : "请选择 .mobileprovision 格式的描述文件。"
-                    return
-                }
-                let data = try Data(contentsOf: url)
-                guard !data.isEmpty else {
-                    errorMessage = "所选文件为空。"
-                    return
-                }
-                if isP12 {
-                    p12Data = data
-                    p12FileName = url.lastPathComponent
-                } else {
-                    profileData = data
-                    profileFileName = url.lastPathComponent
-                }
-                errorMessage = nil
-            } catch {
-                errorMessage = "读取文件失败：\(error.localizedDescription)"
+    private func loadImportedFile(_ url: URL, isP12: Bool) {
+        do {
+            let expectedExtension = isP12 ? "p12" : "mobileprovision"
+            guard url.pathExtension.lowercased() == expectedExtension else {
+                errorMessage = isP12
+                    ? "请选择 .p12 格式的证书文件。"
+                    : "请选择 .mobileprovision 格式的描述文件。"
+                return
             }
-        case .failure(let error):
-            errorMessage = error.localizedDescription
+            // UIDocumentPicker 的 .import 模式会先把文件复制到 App 沙盒，
+            // 读取时不再依赖外部文件提供器的 security-scoped URL。
+            let data = try Data(contentsOf: url)
+            guard !data.isEmpty else {
+                errorMessage = "所选文件为空。"
+                return
+            }
+            if isP12 {
+                p12Data = data
+                p12FileName = url.lastPathComponent
+            } else {
+                profileData = data
+                profileFileName = url.lastPathComponent
+            }
+            errorMessage = nil
+        } catch {
+            errorMessage = "读取文件失败：\\(error.localizedDescription)"
         }
     }
 
@@ -522,6 +521,40 @@ struct CertificateBundleImportSheet: View {
         } catch {
             errorMessage = error.localizedDescription
             isSaving = false
+        }
+    }
+}
+
+
+/// 使用 UIDocumentPicker 的导入模式，将所选文件复制进 App 沙盒。
+/// 避免把外部文件提供器的安全作用域 URL 交给上层视图延迟读取。
+private struct CertificateFilePicker: UIViewControllerRepresentable {
+    let onPick: (URL) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onPick: onPick)
+    }
+
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(documentTypes: ["public.data"], in: .import)
+        picker.delegate = context.coordinator
+        picker.allowsMultipleSelection = false
+        picker.shouldShowFileExtensions = true
+        return picker
+    }
+
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        private let onPick: (URL) -> Void
+
+        init(onPick: @escaping (URL) -> Void) {
+            self.onPick = onPick
+        }
+
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            guard let url = urls.first else { return }
+            onPick(url)
         }
     }
 }
