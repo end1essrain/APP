@@ -323,8 +323,9 @@ struct CertificateBundleImportSheet: View {
     @State private var profileFileName = ""
     @State private var password = ""
     @State private var note = ""
-    @State private var showP12Picker = false
-    @State private var showProfilePicker = false
+    private enum ImportKind { case p12, profile }
+    @State private var activePicker: ImportKind?
+    @State private var showFileImporter = false
     @State private var isSaving = false
     @State private var errorMessage: String?
 
@@ -342,7 +343,8 @@ struct CertificateBundleImportSheet: View {
                         icon: "key.horizontal.fill",
                         isSelected: p12Data != nil
                     ) {
-                        showP12Picker = true
+                        activePicker = .p12
+                        showFileImporter = true
                     }
 
                     fileBox(
@@ -351,7 +353,8 @@ struct CertificateBundleImportSheet: View {
                         icon: "doc.badge.gearshape.fill",
                         isSelected: profileData != nil
                     ) {
-                        showProfilePicker = true
+                        activePicker = .profile
+                        showFileImporter = true
                     }
 
                     VStack(alignment: .leading, spacing: 7) {
@@ -424,18 +427,13 @@ struct CertificateBundleImportSheet: View {
             }
         }
         .fileImporter(
-            isPresented: $showP12Picker,
-            allowedContentTypes: [UTType(filenameExtension: "p12") ?? .data],
+            isPresented: $showFileImporter,
+            allowedContentTypes: [.item],
             allowsMultipleSelection: false
         ) { result in
-            loadFile(result, isP12: true)
-        }
-        .fileImporter(
-            isPresented: $showProfilePicker,
-            allowedContentTypes: [UTType(filenameExtension: "mobileprovision") ?? .data],
-            allowsMultipleSelection: false
-        ) { result in
-            loadFile(result, isP12: false)
+            guard let activePicker else { return }
+            loadFile(result, isP12: activePicker == .p12)
+            self.activePicker = nil
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -485,6 +483,13 @@ struct CertificateBundleImportSheet: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
+                let expectedExtension = isP12 ? "p12" : "mobileprovision"
+                guard url.pathExtension.lowercased() == expectedExtension else {
+                    errorMessage = isP12
+                        ? "请选择 .p12 格式的证书文件。"
+                        : "请选择 .mobileprovision 格式的描述文件。"
+                    return
+                }
                 let data = try Data(contentsOf: url)
                 guard !data.isEmpty else {
                     errorMessage = "所选文件为空。"
