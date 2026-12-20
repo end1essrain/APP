@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import PhotosUI
 import UniformTypeIdentifiers
 import Combine
 import ZsignSwift
@@ -54,6 +55,7 @@ struct SignView: SwiftUI.View {
     @State private var showDylibImporter = false
     @State private var showFrameworkImporter = false
     @State private var showIconImporter = false
+    @State private var quickIconPhotoItem: PhotosPickerItem?
     @State private var showInjectionMenu = false
     @State private var showIdentityImportMenu = false
     @State private var ocspChecking = false
@@ -543,45 +545,57 @@ struct SignView: SwiftUI.View {
                 if customization.iconData != nil {
                     Button("清除图标") {
                         customization.iconData = nil
+                        quickIconPhotoItem = nil
                     }
                     .font(.app(size: 10, weight: .medium))
                     .foregroundStyle(Color.secondary)
                 }
             }
 
-            Button {
-                showIconImporter = true
-            } label: {
-                HStack(spacing: 10) {
-                    if let data = customization.iconData, let image = UIImage(data: data) {
-                        Image(uiImage: image)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 38, height: 38)
-                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    } else {
-                        Image(systemName: "app.badge")
-                            .font(.system(size: 20, weight: .medium))
+            HStack(spacing: 8) {
+                Button {
+                    showIconImporter = true
+                } label: {
+                    HStack(spacing: 10) {
+                        if let data = customization.iconData, let image = UIImage(data: data) {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 38, height: 38)
+                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        } else {
+                            Image(systemName: "app.badge")
+                                .font(.system(size: 20, weight: .medium))
+                                .foregroundStyle(Color.black)
+                                .frame(width: 38, height: 38)
+                                .background(RoundedRectangle(cornerRadius: 9).fill(Color.black.opacity(0.06)))
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("自定义图标")
+                                .font(.app(size: 12, weight: .semibold))
+                                .foregroundStyle(Color.black)
+                            Text(customization.iconData == nil ? "点击选择图标文件" : "已选择自定义图标")
+                                .font(.app(size: 10))
+                                .foregroundStyle(Color.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "folder")
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(Color.black)
-                            .frame(width: 38, height: 38)
-                            .background(RoundedRectangle(cornerRadius: 9).fill(Color.black.opacity(0.06)))
                     }
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("自定义图标")
-                            .font(.app(size: 12, weight: .semibold))
-                            .foregroundStyle(Color.black)
-                        Text(customization.iconData == nil ? "点击选择图标文件" : "已选择自定义图标")
-                            .font(.app(size: 10))
-                            .foregroundStyle(Color.secondary)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.black)
+                    .contentShape(Rectangle())
                 }
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+
+                PhotosPicker(selection: $quickIconPhotoItem, matching: .images) {
+                    Image(systemName: "photo")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color.black)
+                        .frame(width: 42, height: 42)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.06)))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
 
             SigningLabeledField(
                 title: "sign_display_name".localized,
@@ -621,6 +635,20 @@ struct SignView: SwiftUI.View {
             RoundedRectangle(cornerRadius: AppCorner.r(16), style: .continuous)
                 .strokeBorder(themeManager.subtleFill(0.06), lineWidth: 0.5)
         )
+        .onChange(of: quickIconPhotoItem) { _, item in
+            guard let item else { return }
+            Task {
+                let data = try? await item.loadTransferable(type: Data.self)
+                await MainActor.run {
+                    quickIconPhotoItem = nil
+                    guard let data, UIImage(data: data) != nil else {
+                        presentError(message: "sign_customize_icon_failed".localized)
+                        return
+                    }
+                    customization.iconData = data
+                }
+            }
+        }
     }
 
     private var configureSection: some SwiftUI.View {
