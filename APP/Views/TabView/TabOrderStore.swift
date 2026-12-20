@@ -5,7 +5,7 @@ import SwiftUI
 final class TabOrderStore: ObservableObject {
     static let shared = TabOrderStore()
 
-    static let reorderable: [TabEnum] = [.sign, .packages, .downloads, .files, .settings, .search]
+    static let reorderable: [TabEnum] = [.files, .sign, .packages, .downloads, .settings, .search]
 
     @Published private(set) var order: [TabEnum]
 
