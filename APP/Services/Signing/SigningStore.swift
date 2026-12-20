@@ -22,6 +22,7 @@ struct SigningCertificate: Identifiable, Codable, Hashable, Sendable {
     var organization: String? = nil
     var organizationalUnit: String? = nil
     var userID: String? = nil
+    var note: String? = nil
 }
 
 struct ProfileCertificate: Identifiable, Codable, Hashable, Sendable {
@@ -78,6 +79,7 @@ enum SigningStoreError: LocalizedError {
     case invalidProfile
     case emptyFile
     case fileWriteFailed
+    case credentialMismatch
 
     var errorDescription: String? {
         switch self {
@@ -86,6 +88,7 @@ enum SigningStoreError: LocalizedError {
         case .invalidProfile: return "sign_err_invalid_profile".localized
         case .emptyFile: return "sign_err_empty_file".localized
         case .fileWriteFailed: return "sign_err_write_failed".localized
+        case .credentialMismatch: return "P12 证书与描述文件不匹配，请确认它们属于同一证书。"
         }
     }
 }
@@ -192,7 +195,54 @@ final class SigningStore: ObservableObject {
         return try? String(contentsOf: fallback, encoding: .utf8)
     }
 
-    func importCertificate(data: Data, originalFileName: String, password: String, displayName: String) throws -> SigningCertificate {
+    func importCredentialPair(
+        p12Data: Data,
+        p12FileName: String,
+        profileData: Data,
+        profileFileName: String,
+        password: String,
+        note: String
+    ) throws -> (SigningCertificate, SigningProfile) {
+        let certificateMetadata = try SigningParser.certificate(data: p12Data, password: password)
+        let profileMetadata = try SigningParser.profile(data: profileData)
+
+        guard !certificateMetadata.teamID.isEmpty,
+              certificateMetadata.teamID == profileMetadata.teamID else {
+            throw SigningStoreError.credentialMismatch
+        }
+
+        let certificateFingerprint = normalizedFingerprint(certificateMetadata.fingerprint ?? "")
+        let profileFingerprints = Set(profileMetadata.certificates.compactMap {
+            let value = normalizedFingerprint($0.fingerprint ?? "")
+            return value.isEmpty ? nil : value
+        })
+        if !profileFingerprints.isEmpty,
+           !certificateFingerprint.isEmpty,
+           !profileFingerprints.contains(certificateFingerprint) {
+            throw SigningStoreError.credentialMismatch
+        }
+
+        let certificate = try importCertificate(
+            data: p12Data,
+            originalFileName: p12FileName,
+            password: password,
+            displayName: certificateMetadata.commonName,
+            note: note
+        )
+        do {
+            let profile = try importProfile(data: profileData, originalFileName: profileFileName)
+            return (certificate, profile)
+        } catch {
+            deleteCertificate(certificate)
+            throw error
+        }
+    }
+
+    private func normalizedFingerprint(_ value: String) -> String {
+        value.replacingOccurrences(of: ":", with: "").uppercased()
+    }
+
+    func importCertificate(data: Data, originalFileName: String, password: String, displayName: String, note: String? = nil) throws -> SigningCertificate {
         loadGeneration += 1
         guard !data.isEmpty else { throw SigningStoreError.emptyFile }
         let metadata: SigningParser.CertificateMetadata
@@ -229,7 +279,8 @@ final class SigningStore: ObservableObject {
             country: metadata.country,
             organization: metadata.organization,
             organizationalUnit: metadata.organizationalUnit,
-            userID: metadata.userID
+            userID: metadata.userID,
+            note: note?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false ? note?.trimmingCharacters(in: .whitespacesAndNewlines) : nil
         )
         if !SigningKeychain.set(password, account: id.uuidString) {
             let fallback = secretsDirectory.appendingPathComponent("\(id.uuidString).txt")
@@ -410,24 +461,56 @@ final class SigningStore: ObservableObject {
 
     func deleteCertificate(_ certificate: SigningCertificate) {
         loadGeneration += 1
+        let pairedProfiles = profiles.filter { isPaired(certificate: certificate, profile: $0) }
         try? FileManager.default.removeItem(at: certificateURL(for: certificate))
         SigningKeychain.delete(account: certificate.id.uuidString)
         try? FileManager.default.removeItem(at: secretsDirectory.appendingPathComponent("\(certificate.id.uuidString).txt"))
+        for profile in pairedProfiles {
+            try? FileManager.default.removeItem(at: profileURL(for: profile))
+        }
+        let pairedProfileIDs = Set(pairedProfiles.map(\.id))
         certificates.removeAll { $0.id == certificate.id }
+        profiles.removeAll { pairedProfileIDs.contains($0.id) }
         if selectedCertificateID == certificate.id {
             selectedCertificateID = certificates.first?.id
+        }
+        if let selectedProfileID, pairedProfileIDs.contains(selectedProfileID) {
+            self.selectedProfileID = profiles.first?.id
         }
         save()
     }
 
     func deleteProfile(_ profile: SigningProfile) {
         loadGeneration += 1
+        let pairedCertificates = certificates.filter { isPaired(certificate: $0, profile: profile) }
         try? FileManager.default.removeItem(at: profileURL(for: profile))
+        for certificate in pairedCertificates {
+            try? FileManager.default.removeItem(at: certificateURL(for: certificate))
+            SigningKeychain.delete(account: certificate.id.uuidString)
+            try? FileManager.default.removeItem(at: secretsDirectory.appendingPathComponent("\(certificate.id.uuidString).txt"))
+        }
+        let pairedCertificateIDs = Set(pairedCertificates.map(\.id))
         profiles.removeAll { $0.id == profile.id }
+        certificates.removeAll { pairedCertificateIDs.contains($0.id) }
         if selectedProfileID == profile.id {
             selectedProfileID = profiles.first?.id
         }
+        if let selectedCertificateID, pairedCertificateIDs.contains(selectedCertificateID) {
+            self.selectedCertificateID = certificates.first?.id
+        }
         save()
+    }
+
+    private func isPaired(certificate: SigningCertificate, profile: SigningProfile) -> Bool {
+        let certificateFingerprint = normalizedFingerprint(certificate.fingerprint ?? "")
+        let profileFingerprints = Set((profile.certificates ?? []).compactMap {
+            let value = normalizedFingerprint($0.fingerprint ?? "")
+            return value.isEmpty ? nil : value
+        })
+        if !certificateFingerprint.isEmpty, profileFingerprints.contains(certificateFingerprint) {
+            return true
+        }
+        return !certificate.teamID.isEmpty && certificate.teamID == profile.teamID
     }
 
     func newSignedOutputURL(for source: URL) -> URL {
