@@ -135,6 +135,8 @@ struct SigningCredentialsCenterView: View {
     @State private var isFetchingRemoteCertificate = false
     @State private var showRemoteCertificateAlert = false
     @State private var remoteCertificateMessage = ""
+    @State private var showRemoteTokenPrompt = false
+    @State private var remoteTokenInput = ""
     @AppStorage("signingDeviceUDID") private var currentDeviceUDID = ""
 
     var body: some View {
@@ -238,6 +240,47 @@ struct SigningCredentialsCenterView: View {
         .sheet(item: $shareFile) { file in
             ActivityView(items: [file.url])
         }
+        .sheet(isPresented: $showRemoteTokenPrompt) {
+            NavigationStack {
+                Form {
+                    Section {
+                        SecureField("请输入 API Token", text: $remoteTokenInput)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                    } footer: {
+                        Text("Token 仅保存在本机 Keychain，用于远程获取证书。")
+                    }
+                }
+                .navigationTitle("远程获取证书")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("取消") {
+                            remoteTokenInput = ""
+                            showRemoteTokenPrompt = false
+                        }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("保存并获取") {
+                            let token = remoteTokenInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !token.isEmpty else { return }
+                            guard KeychainService.secureStore.set(token, for: "remote_certificate_api_token") else {
+                                remoteCertificateMessage = "Token 保存失败，请检查设备钥匙串状态后重试。"
+                                showRemoteTokenPrompt = false
+                                showRemoteCertificateAlert = true
+                                return
+                            }
+                            remoteTokenInput = ""
+                            showRemoteTokenPrompt = false
+                            Task { await fetchRemoteCertificate() }
+                        }
+                        .disabled(remoteTokenInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                }
+            }
+            .presentationDetents([.medium])
+            .presentationDragIndicator(.visible)
+        }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .alert("远程获取证书", isPresented: $showRemoteCertificateAlert) {
@@ -318,53 +361,75 @@ struct SigningCredentialsCenterView: View {
             return
         }
 
+        guard let token = KeychainService.secureStore.string(for: "remote_certificate_api_token"),
+              !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            remoteTokenInput = ""
+            showRemoteTokenPrompt = true
+            return
+        }
+
         isFetchingRemoteCertificate = true
         defer { isFetchingRemoteCertificate = false }
 
         do {
-            var request = URLRequest(url: URL(string: "https://iggos.suios.cn/api/index/pai")!)
+            let boundary = "Boundary-\(UUID().uuidString)"
+            var request = URLRequest(url: URL(string: "https://cert.suyunc.com/api/v1/public/device/get")!)
             request.httpMethod = "POST"
-            request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
-            var components = URLComponents()
-            components.queryItems = [URLQueryItem(name: "udid", value: udid)]
-            request.httpBody = components.percentEncodedQuery?.data(using: .utf8)
+            request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            request.setValue(token, forHTTPHeaderField: "token")
+
+            var body = Data()
+            body.append("--\(boundary)\r\n".data(using: .utf8)!)
+            body.append("Content-Disposition: form-data; name=\"udid\"\r\n\r\n".data(using: .utf8)!)
+            body.append("\(udid)\r\n".data(using: .utf8)!)
+            body.append("--\(boundary)--\r\n".data(using: .utf8)!)
+            request.httpBody = body
 
             let (responseData, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
                 throw NSError(domain: "RemoteCertificate", code: 1, userInfo: [NSLocalizedDescriptionKey: "远程服务器响应异常"])
             }
-            guard let json = try JSONSerialization.jsonObject(with: responseData) as? [String: Any],
-                  (json["code"] as? Int) == 1,
-                  let payload = (json["data"] as? [String: Any]) ?? (json["certificate"] as? [String: Any]) else {
-                let json = (try? JSONSerialization.jsonObject(with: responseData)) as? [String: Any]
-                throw NSError(domain: "RemoteCertificate", code: 2, userInfo: [NSLocalizedDescriptionKey: (json?["msg"] as? String) ?? "没有查询到该设备的有效证书"])
+            guard let json = try JSONSerialization.jsonObject(with: responseData) as? [String: Any] else {
+                throw NSError(domain: "RemoteCertificate", code: 2, userInfo: [NSLocalizedDescriptionKey: "服务器返回的数据格式无效"])
             }
 
-            func decodedData(_ keys: [String]) -> Data? {
-                for key in keys {
-                    if let value = payload[key] as? String,
-                       let data = Data(base64Encoded: value, options: [.ignoreUnknownCharacters]),
-                       !data.isEmpty {
-                        return data
-                    }
+            let code = (json["code"] as? NSNumber)?.intValue ?? (json["code"] as? Int)
+            let message = (json["message"] as? String) ?? "远程获取失败"
+            guard code == 0, let payload = json["data"] as? [String: Any] else {
+                if code == 1 {
+                    throw NSError(domain: "RemoteCertificate", code: 3, userInfo: [NSLocalizedDescriptionKey: message])
                 }
-                return nil
+                if code == -1 {
+                    throw NSError(domain: "RemoteCertificate", code: 4, userInfo: [NSLocalizedDescriptionKey: message])
+                }
+                throw NSError(domain: "RemoteCertificate", code: 5, userInfo: [NSLocalizedDescriptionKey: message])
             }
 
-            guard let p12Data = decodedData(["p12", "p12_data"]),
-                  let profileData = decodedData(["mobileprovision", "mobile_provision", "profile"]) else {
-                throw NSError(domain: "RemoteCertificate", code: 3, userInfo: [NSLocalizedDescriptionKey: "接口返回不完整，缺少 P12 或描述文件"])
+            guard (payload["state"] as? Bool) == true,
+                  (payload["status"] as? String) == "normal" else {
+                throw NSError(domain: "RemoteCertificate", code: 6, userInfo: [NSLocalizedDescriptionKey: "该证书当前不可用，未导入本地证书库。"])
             }
 
-            let p12FileName = (payload["p12_filename"] as? String)
-                ?? (payload["p12_name"] as? String)
-                ?? (payload["p12_file_name"] as? String)
-                ?? (payload["p12FileName"] as? String)
-                ?? (payload["filename"] as? String)
-                ?? "远程证书.p12"
-            let password = Self.passwordFromP12FileName(p12FileName) ?? "1"
+            func decodedData(_ key: String) -> Data? {
+                guard let value = payload[key] as? String,
+                      let data = Data(base64Encoded: value, options: [.ignoreUnknownCharacters]),
+                      !data.isEmpty else {
+                    return nil
+                }
+                return data
+            }
 
-            // Validate both files before changing the local certificate store.
+            guard let p12Data = decodedData("p12"),
+                  let profileData = decodedData("mobileprovision") else {
+                throw NSError(domain: "RemoteCertificate", code: 7, userInfo: [NSLocalizedDescriptionKey: "接口未返回完整证书：缺少 P12 或描述文件。"])
+            }
+
+            let certificateName = ((payload["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.isEmpty ? nil : $0 } ?? "远程证书"
+            let p12FileName = certificateName.hasSuffix(".p12") ? certificateName : "\(certificateName).p12"
+            let profileFileName = certificateName.hasSuffix(".mobileprovision") ? certificateName : "\(certificateName).mobileprovision"
+            // The API response does not include a P12 password; retain the existing import default.
+            let password = "1"
+
             _ = try SigningParser.certificate(data: p12Data, password: password)
             _ = try SigningParser.profile(data: profileData)
 
@@ -372,11 +437,11 @@ struct SigningCredentialsCenterView: View {
                 data: p12Data,
                 originalFileName: p12FileName,
                 password: password,
-                displayName: (p12FileName as NSString).deletingPathExtension
+                displayName: certificateName.replacingOccurrences(of: ".p12", with: "")
             )
             _ = try store.importProfile(
                 data: profileData,
-                originalFileName: (payload["mobileprovision_filename"] as? String) ?? "远程描述文件.mobileprovision"
+                originalFileName: profileFileName
             )
             store.refresh()
             remoteCertificateMessage = "证书和描述文件已成功导入。"
@@ -384,18 +449,6 @@ struct SigningCredentialsCenterView: View {
             remoteCertificateMessage = "远程获取失败：\(error.localizedDescription)"
         }
         showRemoteCertificateAlert = true
-    }
-
-    private static func passwordFromP12FileName(_ fileName: String) -> String? {
-        let pattern = "(?:密码|password)[\\s_：:=.-]*([A-Za-z0-9!@#$%^&*+.-]+)"
-        guard let range = fileName.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else {
-            return nil
-        }
-        let matched = String(fileName[range])
-        guard let capture = matched.range(of: "[A-Za-z0-9!@#$%^&*+.-]+$", options: .regularExpression) else {
-            return nil
-        }
-        return String(matched[capture])
     }
 
     private func summaryTile(count: Int, title: String, icon: String, color: Color) -> some SwiftUI.View {
