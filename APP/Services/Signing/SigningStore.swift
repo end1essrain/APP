@@ -233,9 +233,21 @@ final class SigningStore: ObservableObject {
             let profile = try importProfile(data: profileData, originalFileName: profileFileName)
             return (certificate, profile)
         } catch {
-            deleteCertificate(certificate)
+            rollbackCertificateImport(certificate)
             throw error
         }
+    }
+
+    private func rollbackCertificateImport(_ certificate: SigningCertificate) {
+        loadGeneration += 1
+        try? FileManager.default.removeItem(at: certificateURL(for: certificate))
+        SigningKeychain.delete(account: certificate.id.uuidString)
+        try? FileManager.default.removeItem(at: secretsDirectory.appendingPathComponent("\(certificate.id.uuidString).txt"))
+        certificates.removeAll { $0.id == certificate.id }
+        if selectedCertificateID == certificate.id {
+            selectedCertificateID = certificates.first?.id
+        }
+        save()
     }
 
     private func normalizedFingerprint(_ value: String) -> String {
