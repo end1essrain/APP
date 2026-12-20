@@ -116,9 +116,6 @@ struct SigningCredentialsCenterView: View {
         }
     }
 
-    let onImportCertificate: () -> Void
-    let onImportProfile: () -> Void
-
     @ObservedObject private var store = SigningStore.shared
     @ObservedObject private var history = SigningHistoryStore.shared
     @Environment(ThemeManager.self) private var themeManager
