@@ -506,7 +506,7 @@ struct CertificateBundleImportSheet: View {
             }
             errorMessage = nil
         } catch {
-            errorMessage = "读取文件失败：\\(error.localizedDescription)"
+            errorMessage = "读取文件失败：\(error.localizedDescription)"
         }
     }
 
