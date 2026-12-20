@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct SigningIPAPickerSheet: View {
     let onPick: (URL) -> Void
@@ -305,6 +306,217 @@ struct CertificateImportSheet: View {
                 isWorking = false
                 errorMessage = error.localizedDescription
             }
+        }
+    }
+}
+
+
+struct CertificateBundleImportSheet: View {
+    let onSave: (Data, String, Data, String, String, String) throws -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(ThemeManager.self) private var themeManager
+
+    @State private var p12Data: Data?
+    @State private var p12FileName = ""
+    @State private var profileData: Data?
+    @State private var profileFileName = ""
+    @State private var password = ""
+    @State private var note = ""
+    @State private var showP12Picker = false
+    @State private var showProfilePicker = false
+    @State private var isSaving = false
+    @State private var errorMessage: String?
+
+    private var canSave: Bool {
+        p12Data != nil && profileData != nil && !isSaving
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 13) {
+                    fileBox(
+                        title: "P12 证书",
+                        subtitle: p12FileName.isEmpty ? "选择 .p12 文件" : p12FileName,
+                        icon: "key.horizontal.fill",
+                        isSelected: p12Data != nil
+                    ) {
+                        showP12Picker = true
+                    }
+
+                    fileBox(
+                        title: "描述文件",
+                        subtitle: profileFileName.isEmpty ? "选择 .mobileprovision 文件" : profileFileName,
+                        icon: "doc.badge.gearshape.fill",
+                        isSelected: profileData != nil
+                    ) {
+                        showProfilePicker = true
+                    }
+
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text("P12 密码")
+                            .font(.app(size: 12, weight: .semibold))
+                            .foregroundStyle(themeManager.textPrimary)
+                        SecureField("请输入 P12 密码", text: $password)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 12)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(themeManager.fillTertiary))
+                    }
+                    .padding(13)
+                    .background(RoundedRectangle(cornerRadius: 15).fill(themeManager.subtleFill(0.04)))
+
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text("备注")
+                            .font(.app(size: 12, weight: .semibold))
+                            .foregroundStyle(themeManager.textPrimary)
+                        TextField("给这组证书添加备注（可选）", text: $note)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 12)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(themeManager.fillTertiary))
+                    }
+                    .padding(13)
+                    .background(RoundedRectangle(cornerRadius: 15).fill(themeManager.subtleFill(0.04)))
+
+                    if let errorMessage {
+                        Text(errorMessage)
+                            .font(.app(size: 11))
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 3)
+                    }
+
+                    Text("保存前会同时校验 P12 密码、证书团队 ID 和描述文件中的证书指纹；匹配成功后才会一起导入。")
+                        .font(.app(size: 10))
+                        .foregroundStyle(themeManager.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 3)
+                }
+                .padding(16)
+            }
+            .background {
+                LiquidGlassBackdrop()
+                    .environment(themeManager)
+            }
+            .navigationTitle("导入证书")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        save()
+                    } label: {
+                        if isSaving {
+                            ProgressView()
+                        } else {
+                            Text("保存")
+                                .fontWeight(.semibold)
+                        }
+                    }
+                    .disabled(!canSave)
+                }
+            }
+        }
+        .fileImporter(
+            isPresented: $showP12Picker,
+            allowedContentTypes: [UTType(filenameExtension: "p12") ?? .data],
+            allowsMultipleSelection: false
+        ) { result in
+            loadFile(result, isP12: true)
+        }
+        .fileImporter(
+            isPresented: $showProfilePicker,
+            allowedContentTypes: [UTType(filenameExtension: "mobileprovision") ?? .data],
+            allowsMultipleSelection: false
+        ) { result in
+            loadFile(result, isP12: false)
+        }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func fileBox(
+        title: String,
+        subtitle: String,
+        icon: String,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 11) {
+                Image(systemName: icon)
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(isSelected ? .green : themeManager.accentColor)
+                    .frame(width: 40, height: 40)
+                    .background(RoundedRectangle(cornerRadius: 11).fill(themeManager.accentColor.opacity(0.10)))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.app(size: 12, weight: .semibold))
+                        .foregroundStyle(themeManager.textPrimary)
+                    Text(subtitle)
+                        .font(.app(size: 10))
+                        .foregroundStyle(themeManager.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "plus.circle")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(isSelected ? .green : themeManager.accentColor)
+            }
+            .padding(13)
+            .background(RoundedRectangle(cornerRadius: 15).fill(themeManager.subtleFill(0.04)))
+            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(themeManager.hairline(0.08), lineWidth: 0.7))
+            .contentShape(RoundedRectangle(cornerRadius: 15))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func loadFile(_ result: Result<[URL], Error>, isP12: Bool) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let data = try Data(contentsOf: url)
+                guard !data.isEmpty else {
+                    errorMessage = "所选文件为空。"
+                    return
+                }
+                if isP12 {
+                    p12Data = data
+                    p12FileName = url.lastPathComponent
+                } else {
+                    profileData = data
+                    profileFileName = url.lastPathComponent
+                }
+                errorMessage = nil
+            } catch {
+                errorMessage = "读取文件失败：\(error.localizedDescription)"
+            }
+        case .failure(let error):
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func save() {
+        guard let p12Data, let profileData, !isSaving else { return }
+        isSaving = true
+        errorMessage = nil
+        do {
+            try onSave(p12Data, p12FileName, profileData, profileFileName, password, note)
+            SoundEffects.play(.rise)
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+            isSaving = false
         }
     }
 }
