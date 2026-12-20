@@ -199,6 +199,13 @@ struct SigningCredentialsCenterView: View {
                         }
                         .disabled(isFetchingRemoteCertificate)
                         Button {
+                            KeychainService.secureStore.remove("remote_certificate_api_token")
+                            remoteTokenInput = ""
+                            showRemoteTokenPrompt = true
+                        } label: {
+                            Label("重新输入 API Token", systemImage: "key")
+                        }
+                        Button {
                             SoundEffects.play(.scan)
                             store.refresh()
                         } label: {
@@ -377,8 +384,12 @@ struct SigningCredentialsCenterView: View {
             request.httpMethod = "POST"
             request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
             request.setValue(token, forHTTPHeaderField: "token")
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
             var body = Data()
+            body.append("--\(boundary)\r\n".data(using: .utf8)!)
+            body.append("Content-Disposition: form-data; name=\"token\"\r\n\r\n".data(using: .utf8)!)
+            body.append("\(token)\r\n".data(using: .utf8)!)
             body.append("--\(boundary)\r\n".data(using: .utf8)!)
             body.append("Content-Disposition: form-data; name=\"udid\"\r\n\r\n".data(using: .utf8)!)
             body.append("\(udid)\r\n".data(using: .utf8)!)
