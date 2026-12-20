@@ -521,8 +521,6 @@ struct SignView: SwiftUI.View {
                 Text("sign_config_group_advanced".localized)
                     .font(.app(size: 16, weight: .bold))
                 Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .bold))
             }
             .foregroundStyle(Color.black)
             .padding(.horizontal, 16)
