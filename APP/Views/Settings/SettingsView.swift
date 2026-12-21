@@ -260,7 +260,7 @@ extension SettingsView {
                 .tracking(1.6)
                 .foregroundStyle(themeManager.textTertiary)
 
-            Text("v\(appVersion)")
+            Text(appVersion)
                 .font(.system(size: 11, design: .monospaced))
                 .foregroundStyle(themeManager.textTertiary.opacity(0.75))
         }
