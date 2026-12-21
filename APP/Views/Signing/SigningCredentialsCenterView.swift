@@ -1198,7 +1198,7 @@ struct SigningCredentialsCenterView: View {
 
 
 private struct CertificateNoteEditorSheet: View {
-    @Environment(\\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismiss
     @Environment(ThemeManager.self) private var themeManager
 
     let initialNote: String
