@@ -547,7 +547,7 @@ struct SearchView: SwiftUI.View {
             .padding(.top, 8)
 
             ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 7) {
+            HStack(spacing: 8) {
                 Menu {
                     ForEach(DeviceFamily.allCases, id: \.self) { type in
                         Button {
@@ -643,7 +643,7 @@ struct SearchView: SwiftUI.View {
                 .accessibilityLabel("TestFlight")
 
             }
-            .padding(.leading, 8)
+            .padding(.leading, 0)
             .padding(.trailing, 12)
             }
             .padding(.bottom, 8)
