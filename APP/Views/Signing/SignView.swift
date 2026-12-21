@@ -65,6 +65,7 @@ struct SignView: SwiftUI.View {
     @State private var showDeviceSheet = false
     @State private var showIPAAnalysis = false
     @State private var showCredentialsCenter = false
+    @State private var showBundleImportSheet = false
     @State private var pendingSigningMetadata: PendingSigningMetadata?
     @State private var pendingRefreshRecord: SigningHistoryRecord?
     @AppStorage("signingDeviceUDID") private var deviceUDID = ""
@@ -802,6 +803,20 @@ struct SignView: SwiftUI.View {
                     handleIdentityImport(urls)
                 }
             }
+            .sheet(isPresented: $showBundleImportSheet) {
+                CertificateBundleImportSheet { p12Data, p12Name, profileData, profileName, password, note in
+                    _ = try store.importCredentialPair(
+                        p12Data: p12Data,
+                        p12FileName: p12Name,
+                        profileData: profileData,
+                        profileFileName: profileName,
+                        password: password,
+                        note: note
+                    )
+                    store.refresh()
+                }
+                .environment(themeManager)
+            }
             .sheet(isPresented: $showProfileImporter) {
                 DocumentPicker(types: [.item], allowsMultipleSelection: true) { urls in
                     showProfileImporter = false
@@ -1027,7 +1042,7 @@ struct SignView: SwiftUI.View {
             }
             if showIdentityImportMenu {
                 CenteredChoicePopup(
-                    title: "sign_identity_import".localized,
+                    title: "导入证书",
                     subtitle: "sign_identity_import_hint".localized,
                     onDismiss: { showIdentityImportMenu = false }
                 ) {
@@ -1040,7 +1055,7 @@ struct SignView: SwiftUI.View {
                         showIdentityImportMenu = false
                         Task { @MainActor in
                             try? await Task.sleep(nanoseconds: 250_000_000)
-                            showCredentialsCenter = true
+                            showBundleImportSheet = true
                         }
                     }
                 }
