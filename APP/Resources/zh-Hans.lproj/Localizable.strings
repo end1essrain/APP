@@ -594,7 +594,7 @@
 "tab_order_reset" = "恢复默认顺序";
 "tab_order_search_hint" = "悬浮样式下固定在右侧";
 "delisted_apps_short" = "下架";
-"legacy_apps_delisted" = "下架应用";
+"legacy_apps_delisted" = "已下架";
 "install_failed_title" = "安装失败";
 "install_dns_failed_title" = "域名解析被拦截";
 "install_dns_failed" = "localhost.flarestore.vip 没有解析到 127.0.0.1（当前 %@）。请关闭 VPN、代理或 DNS 过滤后重试。";
