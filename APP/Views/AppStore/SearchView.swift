@@ -585,7 +585,7 @@ struct SearchView: SwiftUI.View {
                     showDirectSheet = true
                 }) {
                     HStack(spacing: 5) {
-                        Image(systemName: "app.slash")
+                        Image(systemName: "square.and.arrow.down.badge.xmark.fill")
                             .font(.system(size: 12, weight: .semibold))
                         Text("legacy_apps_delisted".localized)
                             .font(.app(size: 13, weight: .medium))
