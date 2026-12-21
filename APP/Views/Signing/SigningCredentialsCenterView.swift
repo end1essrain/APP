@@ -264,24 +264,51 @@ struct SigningCredentialsCenterView: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .confirmationDialog(
-            "检测到两个账号都有可用证书",
-            isPresented: $showRemoteCertificateChoices,
-            titleVisibility: .visible
-        ) {
-            ForEach(pendingRemoteCertificates) { item in
-                Button("下载\(item.account)") {
-                    importRemoteCertificates([item])
+        .overlay {
+            if showRemoteCertificateChoices {
+                CenteredChoicePopup(
+                    title: "选择要导入的证书",
+                    subtitle: "检测到两个账号均有可用证书",
+                    onDismiss: {
+                        showRemoteCertificateChoices = false
+                        pendingRemoteCertificates = []
+                    }
+                ) {
+                    if pendingRemoteCertificates.indices.contains(0) {
+                        CenteredChoiceRow(
+                            icon: "key.horizontal.fill",
+                            title: "证书1",
+                            subtitle: pendingRemoteCertificates[0].account,
+                            tint: themeManager.accentColor
+                        ) {
+                            showRemoteCertificateChoices = false
+                            importRemoteCertificates([pendingRemoteCertificates[0]])
+                        }
+                    }
+                    if pendingRemoteCertificates.indices.contains(1) {
+                        CenteredChoiceRow(
+                            icon: "key.horizontal.fill",
+                            title: "证书2",
+                            subtitle: pendingRemoteCertificates[1].account,
+                            tint: themeManager.accentColor
+                        ) {
+                            showRemoteCertificateChoices = false
+                            importRemoteCertificates([pendingRemoteCertificates[1]])
+                        }
+                    }
+                    CenteredChoiceRow(
+                        icon: "square.stack.3d.up.fill",
+                        title: "全部导入",
+                        subtitle: "导入两个账号的证书和描述文件",
+                        tint: themeManager.accentColor
+                    ) {
+                        showRemoteCertificateChoices = false
+                        importRemoteCertificates(pendingRemoteCertificates)
+                    }
                 }
+                .environment(themeManager)
+                .zIndex(30)
             }
-            Button("两个都下载") {
-                importRemoteCertificates(pendingRemoteCertificates)
-            }
-            Button("取消", role: .cancel) {
-                pendingRemoteCertificates = []
-            }
-        } message: {
-            Text("请选择要导入的证书账号。")
         }
         .alert("远程获取证书", isPresented: $showRemoteCertificateAlert) {
             Button("好", role: .cancel) { }
