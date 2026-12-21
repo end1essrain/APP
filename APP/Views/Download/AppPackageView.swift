@@ -247,13 +247,13 @@ struct AppPackageView: View {
         )) {
             Button("复制路径") {
                 if let url = signedLocationURL {
-                    UIPasteboard.general.string = url.deletingLastPathComponent().path
+                    UIPasteboard.general.string = url.path
                 }
                 signedLocationURL = nil
             }
             Button("好", role: .cancel) { signedLocationURL = nil }
         } message: {
-            Text(signedLocationURL?.deletingLastPathComponent().path ?? "")
+            Text(signedLocationURL?.path ?? "")
         }
         .confirmationDialog(
             pendingDeleteDecrypted == nil ? "删除原始 IPA？" : "删除已解密 IPA？",
