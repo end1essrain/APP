@@ -67,42 +67,7 @@ struct AppPackageView: View {
                 .environment(themeManager)
                 .ignoresSafeArea()
 
-            List {
-                Section {
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(themeManager.textSecondary)
-                        TextField("搜索名称、版本或 Bundle ID", text: $searchText)
-                            .font(.app(size: 15))
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
-                    .background(themeManager.textSecondary.opacity(0.10), in: Capsule())
-
-                    Picker("应用包分类", selection: $selectedCategory) {
-                        Text("原始 IPA（\(originalFiles.count)）").tag(0)
-                        Text("已解密（\(decryptedFiles.count)）").tag(1)
-                        Text("已签名（\(signedFileCount)）").tag(2)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
-
-                switch selectedCategory {
-                case 0:
-                    originalSection
-                case 1:
-                    decryptedSection
-                default:
-                    signedSection
-                }
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .background(Color.clear)
+            packageList
         }
         .navigationTitle("应用包")
         .navigationBarTitleDisplayMode(.large)
@@ -265,6 +230,52 @@ struct AppPackageView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("DecryptJobsChanged"))) { _ in
             Task { await refreshFiles() }
+        }
+    }
+
+    private var packageList: some View {
+        List {
+            packageSearchAndCategory
+            selectedPackageSection
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.clear)
+    }
+
+    private var packageSearchAndCategory: some View {
+        Section {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(themeManager.textSecondary)
+                TextField("搜索名称、版本或 Bundle ID", text: $searchText)
+                    .font(.app(size: 15))
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(themeManager.textSecondary.opacity(0.10), in: Capsule())
+
+            Picker("应用包分类", selection: $selectedCategory) {
+                Text("原始 IPA（\\(originalFiles.count)）").tag(0)
+                Text("已解密（\\(decryptedFiles.count)）").tag(1)
+                Text("已签名（\\(signedFileCount)）").tag(2)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+        }
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
+    }
+
+    @ViewBuilder
+    private var selectedPackageSection: some View {
+        if selectedCategory == 0 {
+            originalSection
+        } else if selectedCategory == 1 {
+            decryptedSection
+        } else {
+            signedSection
         }
     }
 
