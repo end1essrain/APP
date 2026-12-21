@@ -16,19 +16,20 @@ struct CenteredChoicePopup<Content: SwiftUI.View>: SwiftUI.View {
                 .onTapGesture(perform: onDismiss)
 
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .top, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 3) {
+                ZStack(alignment: .trailing) {
+                    VStack(spacing: 3) {
                         Text(title)
                             .font(.app(size: 16, weight: .bold))
                             .foregroundStyle(.primary)
+                            .frame(maxWidth: .infinity, alignment: .center)
                         if let subtitle, !subtitle.isEmpty {
                             Text(subtitle)
                                 .font(.app(size: 10))
                                 .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    Spacer(minLength: 4)
                     Button(action: onDismiss) {
                         Image(systemName: "xmark")
                             .font(.system(size: 10, weight: .bold))
