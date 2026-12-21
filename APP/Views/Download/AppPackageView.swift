@@ -62,6 +62,10 @@ struct AppPackageView: View {
     }
 
     var body: some View {
+        packageLifecycleView
+    }
+
+    private var packageNavigationView: some View {
         ZStack {
             LiquidGlassBackdrop()
                 .environment(themeManager)
@@ -111,6 +115,10 @@ struct AppPackageView: View {
             )
             .environment(themeManager)
         }
+
+
+    private var packageDialogsView: some View {
+        packageNavigationView
         .alert("导入结果", isPresented: Binding(
             get: { !importFailures.isEmpty },
             set: { if !$0 { importFailures = [] } }
@@ -151,6 +159,10 @@ struct AppPackageView: View {
         } message: { record in
             Text(record.outputName)
         }
+    }
+
+    private var packageSignedDialogsView: some View {
+        packageDialogsView
         .confirmationDialog(
             "删除已签名 IPA？",
             isPresented: Binding(
@@ -183,6 +195,10 @@ struct AppPackageView: View {
         } message: {
             Text(signedLocationURL?.path ?? "")
         }
+    }
+
+    private var packageDeleteDialogsView: some View {
+        packageSignedDialogsView
         .confirmationDialog(
             pendingDeleteDecrypted == nil ? "删除原始 IPA？" : "删除已解密 IPA？",
             isPresented: Binding(
@@ -221,6 +237,10 @@ struct AppPackageView: View {
         } message: {
             Text(pendingDeleteDecrypted?.url.lastPathComponent ?? pendingDeleteURL?.lastPathComponent ?? "")
         }
+    }
+
+    private var packageLifecycleView: some View {
+        packageDeleteDialogsView
         .task {
             signingHistoryStore.refresh()
             await refreshFiles()
@@ -231,6 +251,7 @@ struct AppPackageView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("DecryptJobsChanged"))) { _ in
             Task { await refreshFiles() }
         }
+    }
     }
 
     private var packageList: some View {
