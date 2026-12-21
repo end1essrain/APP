@@ -107,44 +107,7 @@ struct AppPackageView: View {
         .navigationTitle("应用包")
         .navigationBarTitleDisplayMode(.large)
         .navigationDestination(item: $selectedDetail) { destination in
-            let destinationMetadata = IPAMetadata.read(at: destination.url)
-            let artifact = destination.isDecrypted
-                ? DecryptArtifactIndex.load(in: DecryptedFilesView.folderURL).first(where: { $0.outputName == destination.url.lastPathComponent })
-                : nil
-            let relatedJob = destination.isDecrypted
-                ? (decryptStore.jobs.first(where: { $0.outputURL?.standardizedFileURL == destination.url.standardizedFileURL })
-                    ?? decryptStore.jobs.first(where: { $0.url.lastPathComponent == artifact?.sourceName })
-                    ?? decryptStore.jobs.first(where: {
-                        guard let metadata = destinationMetadata else { return false }
-                        return $0.metadata.bundleIdentifier == metadata.bundleIdentifier
-                            && $0.metadata.version == metadata.version
-                    }))
-                : (destination.isSigned ? nil : decryptJob(for: destination.url))
-            let hasOutput = relatedJob?.state == .completed
-                && relatedJob?.outputURL.map { FileManager.default.fileExists(atPath: $0.path) } == true
-            IPADetailsView(
-                ipaURL: destination.url,
-                appName: destination.appName,
-                embedsInNavigationStack: false,
-                isDecryptedFile: destination.isDecrypted,
-                hasDecryptedOutput: hasOutput,
-                onDecrypt: (destination.isDecrypted || destination.isSigned) ? nil : { decrypt(destination.url) },
-                onViewDecryptedResult: relatedJob == nil ? nil : { consoleJob = relatedJob },
-                onReDecrypt: (destination.isDecrypted || destination.isSigned) ? nil : { reDecrypt(destination.url) },
-                onRecheck: (destination.isDecrypted || destination.isSigned) ? nil : { recheck(destination.url) },
-                onDelete: {
-                    if destination.isSigned {
-                        pendingDeleteSigned = signingHistoryStore.records.first(where: { $0.outputName == destination.url.lastPathComponent })
-                    } else if destination.isDecrypted {
-                        if let item = decryptedFiles.first(where: { $0.url.standardizedFileURL == destination.url.standardizedFileURL }) {
-                            pendingDeleteDecrypted = item
-                        }
-                    } else {
-                        pendingDeleteURL = destination.url
-                    }
-                }
-            )
-            .environment(themeManager)
+            packageDetailView(destination)
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -303,6 +266,61 @@ struct AppPackageView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("DecryptJobsChanged"))) { _ in
             Task { await refreshFiles() }
         }
+    }
+
+    private func packageDetailView(_ destination: PackageDetailDestination) -> some View {
+        let destinationMetadata = IPAMetadata.read(at: destination.url)
+        let artifact: DecryptArtifact? = destination.isDecrypted
+            ? DecryptArtifactIndex.load(in: DecryptedFilesView.folderURL)
+                .first(where: { $0.outputName == destination.url.lastPathComponent })
+            : nil
+
+        let relatedJob: DecryptJob?
+        if destination.isDecrypted {
+            relatedJob = decryptStore.jobs.first(where: {
+                $0.outputURL?.standardizedFileURL == destination.url.standardizedFileURL
+            }) ?? decryptStore.jobs.first(where: {
+                $0.url.lastPathComponent == artifact?.sourceName
+            }) ?? decryptStore.jobs.first(where: {
+                guard let metadata = destinationMetadata else { return false }
+                return $0.metadata.bundleIdentifier == metadata.bundleIdentifier
+                    && $0.metadata.version == metadata.version
+            })
+        } else if destination.isSigned {
+            relatedJob = nil
+        } else {
+            relatedJob = decryptJob(for: destination.url)
+        }
+
+        let hasOutput = relatedJob?.state == .completed
+            && relatedJob?.outputURL.map { FileManager.default.fileExists(atPath: $0.path) } == true
+        let isProtectedPackage = destination.isDecrypted || destination.isSigned
+
+        return IPADetailsView(
+            ipaURL: destination.url,
+            appName: destination.appName,
+            embedsInNavigationStack: false,
+            isDecryptedFile: destination.isDecrypted,
+            hasDecryptedOutput: hasOutput,
+            onDecrypt: isProtectedPackage ? nil : { decrypt(destination.url) },
+            onViewDecryptedResult: relatedJob == nil ? nil : { consoleJob = relatedJob },
+            onReDecrypt: isProtectedPackage ? nil : { reDecrypt(destination.url) },
+            onRecheck: isProtectedPackage ? nil : { recheck(destination.url) },
+            onDelete: {
+                if destination.isSigned {
+                    pendingDeleteSigned = signingHistoryStore.records.first(where: {
+                        $0.outputName == destination.url.lastPathComponent
+                    })
+                } else if destination.isDecrypted {
+                    pendingDeleteDecrypted = decryptedFiles.first(where: {
+                        $0.url.standardizedFileURL == destination.url.standardizedFileURL
+                    })
+                } else {
+                    pendingDeleteURL = destination.url
+                }
+            }
+        )
+        .environment(themeManager)
     }
 
     @ViewBuilder
