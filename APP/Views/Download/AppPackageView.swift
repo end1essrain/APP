@@ -48,9 +48,13 @@ struct AppPackageView: View {
         }
     }
 
+    private var signedFileCount: Int {
+        signingHistoryStore.records.filter { $0.isHidden != true && signingHistoryStore.fileExists(for: $0) }.count
+    }
+
     private var filteredSignedRecords: [SigningHistoryRecord] {
         signingHistoryStore.records.filter { record in
-            guard signingHistoryStore.fileExists(for: record) else { return false }
+            guard record.isHidden != true, signingHistoryStore.fileExists(for: record) else { return false }
             guard !searchText.isEmpty else { return true }
             return [record.displayName, record.bundleId, record.version, record.outputName]
                 .contains { $0.localizedCaseInsensitiveContains(searchText) }
@@ -78,7 +82,7 @@ struct AppPackageView: View {
                     Picker("应用包分类", selection: $selectedCategory) {
                         Text("原始 IPA（\(originalFiles.count)）").tag(0)
                         Text("已解密（\(decryptedFiles.count)）").tag(1)
-                        Text("已签名（\(filteredSignedRecords.count)）").tag(2)
+                        Text("已签名（\(signedFileCount)）").tag(2)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -115,7 +119,7 @@ struct AppPackageView: View {
                         return $0.metadata.bundleIdentifier == metadata.bundleIdentifier
                             && $0.metadata.version == metadata.version
                     }))
-                : decryptJob(for: destination.url)
+                : (destination.isSigned ? nil : decryptJob(for: destination.url))
             let hasOutput = relatedJob?.state == .completed
                 && relatedJob?.outputURL.map { FileManager.default.fileExists(atPath: $0.path) } == true
             IPADetailsView(
@@ -124,10 +128,10 @@ struct AppPackageView: View {
                 embedsInNavigationStack: false,
                 isDecryptedFile: destination.isDecrypted,
                 hasDecryptedOutput: hasOutput,
-                onDecrypt: destination.isDecrypted ? nil : { decrypt(destination.url) },
+                onDecrypt: (destination.isDecrypted || destination.isSigned) ? nil : { decrypt(destination.url) },
                 onViewDecryptedResult: relatedJob == nil ? nil : { consoleJob = relatedJob },
-                onReDecrypt: destination.isDecrypted ? nil : { reDecrypt(destination.url) },
-                onRecheck: destination.isDecrypted ? nil : { recheck(destination.url) },
+                onReDecrypt: (destination.isDecrypted || destination.isSigned) ? nil : { reDecrypt(destination.url) },
+                onRecheck: (destination.isDecrypted || destination.isSigned) ? nil : { recheck(destination.url) },
                 onDelete: {
                     if destination.isSigned {
                         pendingDeleteSigned = signingHistoryStore.records.first(where: { $0.outputName == destination.url.lastPathComponent })
