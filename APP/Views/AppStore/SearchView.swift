@@ -587,7 +587,7 @@ struct SearchView: SwiftUI.View {
                     HStack(spacing: 5) {
                         Image(systemName: "app.slash")
                             .font(.system(size: 12, weight: .semibold))
-                        Text("delisted_apps_short".localized)
+                        Text("legacy_apps_delisted".localized)
                             .font(.app(size: 13, weight: .medium))
                     }
                     .foregroundColor(themeManager.accentForeground)
