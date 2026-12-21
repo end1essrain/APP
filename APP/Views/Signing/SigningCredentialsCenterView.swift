@@ -191,7 +191,7 @@ struct SigningCredentialsCenterView: View {
                         Button {
                             showBundleImportSheet = true
                         } label: {
-                            Label("导入证书（P12 + 描述文件）", systemImage: "key.horizontal")
+                            Label("导入证书", systemImage: "key.horizontal")
                         }
                         Divider()
                         Button {
