@@ -386,8 +386,6 @@ struct SignView: SwiftUI.View {
             }
             .revealOnAppear(delay: 0.06, offset: 10)
 
-            historyCardView
-                .revealOnAppear(delay: 0.09, offset: 10)
         }
         .frame(maxWidth: 560, alignment: .leading)
     }
@@ -1437,41 +1435,6 @@ struct SignView: SwiftUI.View {
                 } else {
                     presentError(message: hintText)
                 }
-            }
-        )
-    }
-
-    private var historyCardView: some SwiftUI.View {
-        SigningHistoryCard(
-            records: historyStore.records,
-            accent: accent,
-            onSelect: { _ in },
-            onInstall: { record in
-                guard historyStore.fileExists(for: record) else {
-                    presentError(message: "sign_history_file_missing".localized)
-                    return
-                }
-                SoundEffects.play(.pop)
-                installIPA(historyStore.outputURL(for: record))
-            },
-            onShare: { record in
-                guard historyStore.fileExists(for: record) else {
-                    presentError(message: "sign_history_file_missing".localized)
-                    return
-                }
-                SoundEffects.play(.pop)
-                shareFile = ShareFile(url: historyStore.outputURL(for: record))
-            },
-            onDelete: { record in
-                IslandGenie.swallow(id: "sign-history-\(record.id)", cornerRadius: 12)
-                guard historyStore.delete(record) else {
-                    presentError(message: "sign_delete_failed".localized)
-                    return
-                }
-                SoundEffects.play(.swipe)
-            },
-            onToggleHidden: { record in
-                historyStore.setHidden(record, hidden: record.isHidden != true)
             }
         )
     }
