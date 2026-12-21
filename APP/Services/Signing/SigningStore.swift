@@ -420,6 +420,13 @@ final class SigningStore: ObservableObject {
         return best
     }
 
+    func updateCertificateNote(_ note: String, for certificateID: UUID) {
+        guard let index = certificates.firstIndex(where: { $0.id == certificateID }) else { return }
+        let normalized = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        certificates[index].note = normalized.isEmpty ? nil : normalized
+        save()
+    }
+
     func selectCertificate(_ id: UUID?) {
         selectedCertificateID = id
         pairProfileToCertificate()
