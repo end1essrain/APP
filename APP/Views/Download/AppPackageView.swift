@@ -145,7 +145,7 @@ struct AppPackageView: View {
         ) { record in
             let url = signingHistoryStore.outputURL(for: record)
             if signingHistoryStore.fileExists(for: record) {
-                Button("添加安装", systemImage: "arrow.down.app") { installSigned(record) }
+                Button("安装", systemImage: "arrow.down.app") { installSigned(record) }
                 Button("详情", systemImage: "info.circle") {
                     selectedDetail = PackageDetailDestination(url: url, appName: record.displayName, isDecrypted: false, isSigned: true)
                 }
@@ -276,9 +276,9 @@ struct AppPackageView: View {
             .background(themeManager.textSecondary.opacity(0.10), in: Capsule())
 
             Picker("应用包分类", selection: $selectedCategory) {
-                Text("原始 IPA（\\(originalFiles.count)）").tag(0)
-                Text("已解密（\\(decryptedFiles.count)）").tag(1)
-                Text("已签名（\\(signedFileCount)）").tag(2)
+                Text("原始 IPA（\(originalFiles.count)）").tag(0)
+                Text("已解密（\(decryptedFiles.count)）").tag(1)
+                Text("已签名（\(signedFileCount)）").tag(2)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -469,7 +469,7 @@ struct AppPackageView: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button("添加安装", systemImage: "arrow.down.app") { installSigned(record) }
+            Button("安装", systemImage: "arrow.down.app") { installSigned(record) }
             Button("详情", systemImage: "info.circle") {
                 selectedDetail = PackageDetailDestination(url: url, appName: displayName, isDecrypted: false, isSigned: true)
             }
