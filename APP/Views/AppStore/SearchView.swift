@@ -1115,7 +1115,7 @@ struct SearchView: SwiftUI.View {
             }
             VStack(spacing: 8) {
                 Text("app_downgrade".localized)
-                    .font(.app(.title))
+                    .font(.custom("ArialRoundedMTBold", size: 20, relativeTo: .title))
                     .foregroundColor(themeManager.textPrimary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(4)
