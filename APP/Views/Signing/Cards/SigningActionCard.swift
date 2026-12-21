@@ -35,7 +35,7 @@ struct SigningActionCard: SwiftUI.View {
                 .foregroundStyle(isEnabled ? Color.white : themeManager.textSecondary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
-                .modifier(SigningPrimaryButtonBackground(enabled: isEnabled, accent: isCompleted ? .green : accent))
+                .modifier(SigningPrimaryButtonBackground(enabled: isEnabled, completed: isCompleted, accent: accent))
             }
             .buttonStyle(PressScaleButtonStyle(scale: 0.97))
             .disabled(isRunning || isCompleted)
@@ -73,10 +73,14 @@ struct SigningActionCard: SwiftUI.View {
 private struct SigningPrimaryButtonBackground: ViewModifier {
     @Environment(ThemeManager.self) private var themeManager
     let enabled: Bool
+    let completed: Bool
     let accent: Color
 
     func body(content: Content) -> some View {
-        if enabled {
+        if completed {
+            content
+                .background(Color.green, in: RoundedRectangle(cornerRadius: AppCorner.r(14), style: .continuous))
+        } else if enabled {
             content.liquidGlassActionRounded(cornerRadius: AppCorner.r(14), tint: accent.opacity(0.7))
         } else {
             content
