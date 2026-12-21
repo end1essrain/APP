@@ -568,7 +568,7 @@ struct SearchView: SwiftUI.View {
                         Image(systemName: "iphone")
                             .font(.system(size: 14, weight: .medium))
                         Text(searchType.displayName)
-                            .font(.app(.caption))
+                            .font(.app(size: 13, weight: .medium))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                         Image(systemName: "chevron.down")
