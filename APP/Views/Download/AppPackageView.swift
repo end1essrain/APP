@@ -7,6 +7,7 @@ import UIKit
 struct AppPackageView: View {
     @Environment(ThemeManager.self) private var themeManager
     @StateObject private var decryptStore = DecryptInboxStore.shared
+    @ObservedObject private var signingHistoryStore = SigningHistoryStore.shared
 
     @State private var selectedCategory = 0
     @State private var searchText = ""
@@ -20,6 +21,10 @@ struct AppPackageView: View {
     @State private var pendingDeleteDecrypted: DecryptedFileItem?
     @State private var consoleJob: DecryptJob?
     @State private var selectedDetail: PackageDetailDestination?
+    @State private var selectedSignedRecord: SigningHistoryRecord?
+    @State private var pendingDeleteSigned: SigningHistoryRecord?
+    @State private var signedLocationURL: URL?
+    @State private var isInstallingSigned = false
 
     private var documentsURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -39,6 +44,15 @@ struct AppPackageView: View {
         decryptedFiles.filter { item in
             guard !searchText.isEmpty else { return true }
             return [item.artifact?.appName ?? "", item.displayName, item.name, item.artifact?.bundleIdentifier ?? ""]
+                .contains { $0.localizedCaseInsensitiveContains(searchText) }
+        }
+    }
+
+    private var filteredSignedRecords: [SigningHistoryRecord] {
+        signingHistoryStore.records.filter { record in
+            guard signingHistoryStore.fileExists(for: record) else { return false }
+            guard !searchText.isEmpty else { return true }
+            return [record.displayName, record.bundleId, record.version, record.outputName]
                 .contains { $0.localizedCaseInsensitiveContains(searchText) }
         }
     }
@@ -64,6 +78,7 @@ struct AppPackageView: View {
                     Picker("应用包分类", selection: $selectedCategory) {
                         Text("原始 IPA（\(originalFiles.count)）").tag(0)
                         Text("已解密（\(decryptedFiles.count)）").tag(1)
+                        Text("已签名（\(filteredSignedRecords.count)）").tag(2)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -72,10 +87,13 @@ struct AppPackageView: View {
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
 
-                if selectedCategory == 0 {
+                switch selectedCategory {
+                case 0:
                     originalSection
-                } else {
+                case 1:
                     decryptedSection
+                default:
+                    signedSection
                 }
             }
             .listStyle(.plain)
@@ -111,7 +129,9 @@ struct AppPackageView: View {
                 onReDecrypt: destination.isDecrypted ? nil : { reDecrypt(destination.url) },
                 onRecheck: destination.isDecrypted ? nil : { recheck(destination.url) },
                 onDelete: {
-                    if destination.isDecrypted {
+                    if destination.isSigned {
+                        pendingDeleteSigned = signingHistoryStore.records.first(where: { $0.outputName == destination.url.lastPathComponent })
+                    } else if destination.isDecrypted {
                         if let item = decryptedFiles.first(where: { $0.url.standardizedFileURL == destination.url.standardizedFileURL }) {
                             pendingDeleteDecrypted = item
                         }
