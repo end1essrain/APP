@@ -128,6 +128,7 @@ struct SigningCredentialsCenterView: View {
     @State private var pendingDelete: PendingDelete?
     @State private var showBundleImportSheet = false
     @State private var detailCertificate: SigningCertificate?
+    @State private var editingNoteCertificate: SigningCertificate?
     @State private var checkingID: UUID?
     @State private var shareFile: ShareFile?
     @State private var isFetchingRemoteCertificate = false
@@ -228,6 +229,12 @@ struct SigningCredentialsCenterView: View {
         }
         .sheet(item: $shareFile) { file in
             ActivityView(items: [file.url])
+        }
+        .sheet(item: $editingNoteCertificate) { certificate in
+            CertificateNoteEditorSheet(initialNote: certificate.note ?? "") { note in
+                store.updateCertificateNote(note, for: certificate.id)
+            }
+            .environment(themeManager)
         }
         .sheet(isPresented: $showBundleImportSheet) {
             CertificateBundleImportSheet { p12Data, p12Name, profileData, profileName, password, note in
@@ -616,6 +623,8 @@ struct SigningCredentialsCenterView: View {
         let status = itemStatus(certificate.expiresAt)
         let matchedProfiles = profiles(for: certificate)
         let isSelected = store.selectedCertificateID == certificate.id
+        let trimmedNote = certificate.note?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let primaryName = (trimmedNote?.isEmpty == false ? trimmedNote : nil) ?? certificate.displayName
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Circle()
@@ -625,7 +634,7 @@ struct SigningCredentialsCenterView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
-                        Text(certificate.displayName)
+                        Text(primaryName)
                             .font(.app(size: 13, weight: .semibold))
                             .foregroundStyle(themeManager.textPrimary)
                             .lineLimit(1)
@@ -638,12 +647,6 @@ struct SigningCredentialsCenterView: View {
                         .foregroundStyle(themeManager.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    if let note = certificate.note, !note.isEmpty {
-                        Text(note)
-                            .font(.app(size: 9))
-                            .foregroundStyle(themeManager.textTertiary)
-                            .lineLimit(1)
-                    }
                 }
 
                 Spacer(minLength: 4)
@@ -812,6 +815,11 @@ struct SigningCredentialsCenterView: View {
             detailCertificate = certificate
         } label: {
             Label("detail_action".localized, systemImage: "info.circle")
+        }
+        Button {
+            editingNoteCertificate = certificate
+        } label: {
+            Label("修改备注", systemImage: "pencil")
         }
         if !teamID(for: certificate).isEmpty {
             Button {
@@ -1185,5 +1193,61 @@ struct SigningCredentialsCenterView: View {
                 }
             }
         }
+    }
+}
+
+
+private struct CertificateNoteEditorSheet: View {
+    @Environment(\\.dismiss) private var dismiss
+    @Environment(ThemeManager.self) private var themeManager
+
+    let initialNote: String
+    let onSave: (String) -> Void
+
+    @State private var note: String
+
+    init(initialNote: String, onSave: @escaping (String) -> Void) {
+        self.initialNote = initialNote
+        self.onSave = onSave
+        _note = State(initialValue: initialNote)
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("备注会显示在证书列表的主标题位置。清空备注后，将恢复显示原证书名称。")
+                    .font(.app(size: 11))
+                    .foregroundStyle(themeManager.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                TextField("输入证书备注", text: $note)
+                    .font(.app(size: 14))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 12)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(themeManager.fillTertiary))
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background {
+                LiquidGlassBackdrop()
+                    .environment(themeManager)
+            }
+            .navigationTitle("修改备注")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("取消") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("保存") {
+                        onSave(note)
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                }
+            }
+        }
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
     }
 }
