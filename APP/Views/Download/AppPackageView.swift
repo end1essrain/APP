@@ -196,6 +196,62 @@ struct AppPackageView: View {
             Text(recheckMessage ?? "")
         }
         .confirmationDialog(
+            selectedSignedRecord?.displayName ?? "已签名 IPA",
+            isPresented: Binding(
+                get: { selectedSignedRecord != nil },
+                set: { if !$0 { selectedSignedRecord = nil } }
+            ),
+            presenting: selectedSignedRecord
+        ) { record in
+            let url = signingHistoryStore.outputURL(for: record)
+            if signingHistoryStore.fileExists(for: record) {
+                Button("添加安装", systemImage: "arrow.down.app") { installSigned(record) }
+                Button("详情", systemImage: "info.circle") {
+                    selectedDetail = PackageDetailDestination(url: url, appName: record.displayName, isDecrypted: false, isSigned: true)
+                }
+                Button("分享", systemImage: "square.and.arrow.up") {
+                    FileActivityPresenter.shared.presentShare(fileURL: url)
+                }
+                Button("查看文件位置", systemImage: "folder") { signedLocationURL = url }
+            }
+            Button("删除", systemImage: "trash", role: .destructive) { pendingDeleteSigned = record }
+            Button("取消", role: .cancel) { selectedSignedRecord = nil }
+        } message: { record in
+            Text(record.outputName)
+        }
+        .confirmationDialog(
+            "删除已签名 IPA？",
+            isPresented: Binding(
+                get: { pendingDeleteSigned != nil },
+                set: { if !$0 { pendingDeleteSigned = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("删除", role: .destructive) {
+                if let record = pendingDeleteSigned, !signingHistoryStore.delete(record) {
+                    recheckMessage = "删除已签名 IPA 失败，请稍后重试。"
+                }
+                pendingDeleteSigned = nil
+            }
+            Button("取消", role: .cancel) { pendingDeleteSigned = nil }
+        } message: {
+            Text(pendingDeleteSigned?.outputName ?? "")
+        }
+        .alert("文件位置", isPresented: Binding(
+            get: { signedLocationURL != nil },
+            set: { if !$0 { signedLocationURL = nil } }
+        )) {
+            Button("复制路径") {
+                if let url = signedLocationURL {
+                    UIPasteboard.general.string = url.deletingLastPathComponent().path
+                }
+                signedLocationURL = nil
+            }
+            Button("好", role: .cancel) { signedLocationURL = nil }
+        } message: {
+            Text(signedLocationURL?.deletingLastPathComponent().path ?? "")
+        }
+        .confirmationDialog(
             pendingDeleteDecrypted == nil ? "删除原始 IPA？" : "删除已解密 IPA？",
             isPresented: Binding(
                 get: { pendingDeleteURL != nil || pendingDeleteDecrypted != nil },
@@ -233,7 +289,10 @@ struct AppPackageView: View {
         } message: {
             Text(pendingDeleteDecrypted?.url.lastPathComponent ?? pendingDeleteURL?.lastPathComponent ?? "")
         }
-        .task { await refreshFiles() }
+        .task {
+            signingHistoryStore.refresh()
+            await refreshFiles()
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("DecryptedFilesChanged"))) { _ in
             Task { await refreshFiles() }
         }
@@ -290,6 +349,115 @@ struct AppPackageView: View {
                         .listRowSeparator(.hidden)
                         .listRowInsets(EdgeInsets(top: 5, leading: 0, bottom: 5, trailing: 0))
                 }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var signedSection: some View {
+        if filteredSignedRecords.isEmpty {
+            Section {
+                packageEmpty(
+                    title: searchText.isEmpty ? "暂无已签名 IPA" : "没有匹配的 IPA",
+                    message: searchText.isEmpty ? "签名成功的 IPA 会自动保存在这里。" : "试试其他名称、版本或 Bundle ID。",
+                    symbol: "checkmark.seal"
+                )
+            }
+            .listRowBackground(Color.clear)
+        } else {
+            Section {
+                ForEach(filteredSignedRecords) { record in
+                    signedRow(record)
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(EdgeInsets(top: 5, leading: 0, bottom: 5, trailing: 0))
+                }
+            }
+        }
+    }
+
+    private func signedRow(_ record: SigningHistoryRecord) -> some View {
+        let url = signingHistoryStore.outputURL(for: record)
+        let metadata = IPAMetadata.read(at: url)
+        let displayName = metadata?.appName.isEmpty == false ? metadata!.appName : record.displayName
+        let version = metadata?.version.isEmpty == false ? metadata!.version : record.version
+        let size = fileSize(url)
+        return Button {
+            selectedSignedRecord = record
+        } label: {
+            HStack(spacing: 12) {
+                packageIcon(metadata?.iconPNG)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(displayName)
+                        .font(.app(size: 16, weight: .semibold))
+                        .foregroundStyle(themeManager.textPrimary)
+                        .lineLimit(1)
+                    Text([version.isEmpty ? "" : "v\(version)", size].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.app(size: 13))
+                        .foregroundStyle(themeManager.textSecondary)
+                        .lineLimit(1)
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark.seal.fill")
+                        Text("已签名")
+                        Text("·")
+                        Text(record.date.formatted(date: .abbreviated, time: .shortened))
+                    }
+                    .font(.app(size: 12))
+                    .foregroundStyle(.green)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(themeManager.textSecondary.opacity(0.65))
+            }
+            .padding(14)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("添加安装", systemImage: "arrow.down.app") { installSigned(record) }
+            Button("详情", systemImage: "info.circle") {
+                selectedDetail = PackageDetailDestination(url: url, appName: displayName, isDecrypted: false, isSigned: true)
+            }
+            Button("分享", systemImage: "square.and.arrow.up") {
+                FileActivityPresenter.shared.presentShare(fileURL: url)
+            }
+            Button("查看文件位置", systemImage: "folder") { signedLocationURL = url }
+            Button("删除", systemImage: "trash", role: .destructive) { pendingDeleteSigned = record }
+            Button("取消", systemImage: "xmark", role: .cancel) { }
+        }
+    }
+
+    private func installSigned(_ record: SigningHistoryRecord) {
+        let url = signingHistoryStore.outputURL(for: record)
+        guard signingHistoryStore.fileExists(for: record),
+              let info = try? SigningIPAInfo.read(url: url) else {
+            recheckMessage = "无法读取已签名 IPA，请检查文件是否完整。"
+            return
+        }
+        guard info.bundleIdentifier != Bundle.main.bundleIdentifier else {
+            AppPresenter.shared.present(alert: AppAlert(
+                title: "sign_install_self_title".localized,
+                message: "sign_history_install_self".localized
+            ))
+            return
+        }
+        guard !isInstallingSigned else { return }
+        isInstallingSigned = true
+        Task { @MainActor in
+            defer { isInstallingSigned = false }
+            do {
+                try await SigningInstaller.install(ipaURL: url)
+                TopBannerPresenter.shared.show(TopBanner(
+                    message: "sign_install_handed_off".localized,
+                    systemImage: "checkmark.seal.fill"
+                ))
+            } catch {
+                AppPresenter.shared.present(alert: AppAlert(
+                    title: "sign_error_title".localized,
+                    message: error.localizedDescription
+                ))
             }
         }
     }
@@ -645,6 +813,7 @@ private struct PackageDetailDestination: Identifiable, Hashable {
     let url: URL
     let appName: String
     let isDecrypted: Bool
+    var isSigned: Bool = false
 }
 
 private struct PackageDecryptConsoleSheet: View {
