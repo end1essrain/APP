@@ -4,13 +4,14 @@ struct SigningActionCard: SwiftUI.View {
     @Environment(ThemeManager.self) private var themeManager
     let canSign: Bool
     let isRunning: Bool
+    let isCompleted: Bool
     let hint: String
     let accent: Color
     @Binding var autoInstall: Bool
     let onTap: () -> Void
 
     private var isEnabled: Bool {
-        canSign || isRunning
+        canSign || isRunning || isCompleted
     }
 
     var body: some SwiftUI.View {
@@ -19,22 +20,25 @@ struct SigningActionCard: SwiftUI.View {
                 InteractionTiming.perform { onTap() }
             } label: {
                 HStack(spacing: 8) {
-                    if isRunning {
+                    if isCompleted {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 14, weight: .bold))
+                    } else if isRunning {
                         ProgressView()
                             .progressViewStyle(.circular)
                             .tint(.white)
                             .scaleEffect(0.85)
                     }
-                    Text(isRunning ? "sign_running".localized : "sign_start".localized)
+                    Text(isCompleted ? "已完成" : (isRunning ? "sign_running".localized : "sign_start".localized))
                         .font(.app(size: 15, weight: .bold))
                 }
                 .foregroundStyle(isEnabled ? Color.white : themeManager.textSecondary)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
-                .modifier(SigningPrimaryButtonBackground(enabled: isEnabled, accent: accent))
+                .modifier(SigningPrimaryButtonBackground(enabled: isEnabled, accent: isCompleted ? .green : accent))
             }
             .buttonStyle(PressScaleButtonStyle(scale: 0.97))
-            .disabled(isRunning)
+            .disabled(isRunning || isCompleted)
             .opacity(isRunning ? 0.75 : 1)
 
             if !canSign && !isRunning {
