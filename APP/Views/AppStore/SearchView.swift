@@ -547,7 +547,7 @@ struct SearchView: SwiftUI.View {
             .padding(.top, 8)
 
             ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
                 Menu {
                     ForEach(DeviceFamily.allCases, id: \.self) { type in
                         Button {
