@@ -270,7 +270,7 @@ struct SigningCredentialsCenterView: View {
             titleVisibility: .visible
         ) {
             ForEach(pendingRemoteCertificates) { item in
-                Button("下载\\(item.account)") {
+                Button("下载\(item.account)") {
                     importRemoteCertificates([item])
                 }
             }
