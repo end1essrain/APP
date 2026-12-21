@@ -1426,6 +1426,7 @@ struct SignView: SwiftUI.View {
         SigningActionCard(
             canSign: canSign,
             isRunning: session.isRunning,
+            isCompleted: session.outcome == .completed,
             hint: hintText,
             accent: accent,
             autoInstall: $autoInstallAfterSign,
