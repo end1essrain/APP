@@ -134,7 +134,19 @@ struct SigningCredentialsCenterView: View {
     @State private var isFetchingRemoteCertificate = false
     @State private var showRemoteCertificateAlert = false
     @State private var remoteCertificateMessage = ""
+    @State private var pendingRemoteCertificates: [RemoteCertificatePayload] = []
+    @State private var showRemoteCertificateChoices = false
     @AppStorage("signingDeviceUDID") private var currentDeviceUDID = ""
+
+    private struct RemoteCertificatePayload: Identifiable {
+        let id: String
+        let account: String
+        let name: String
+        let p12Data: Data
+        let profileData: Data
+        let password: String
+        let certificateID: String?
+    }
 
     var body: some View {
         NavigationStack {
@@ -252,6 +264,25 @@ struct SigningCredentialsCenterView: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .confirmationDialog(
+            "检测到两个账号都有可用证书",
+            isPresented: $showRemoteCertificateChoices,
+            titleVisibility: .visible
+        ) {
+            ForEach(pendingRemoteCertificates) { item in
+                Button("下载\\(item.account)") {
+                    importRemoteCertificates([item])
+                }
+            }
+            Button("两个都下载") {
+                importRemoteCertificates(pendingRemoteCertificates)
+            }
+            Button("取消", role: .cancel) {
+                pendingRemoteCertificates = []
+            }
+        } message: {
+            Text("请选择要导入的证书账号。")
+        }
         .alert("远程获取证书", isPresented: $showRemoteCertificateAlert) {
             Button("好", role: .cancel) { }
         } message: {
@@ -320,8 +351,6 @@ struct SigningCredentialsCenterView: View {
     @MainActor
     private func fetchRemoteCertificate() async {
         guard !isFetchingRemoteCertificate else { return }
-
-        // 清理旧版本保存在本机钥匙串中的证书平台 Token。
         KeychainService.secureStore.remove("remote_certificate_api_token")
 
         let rawUDID = currentDeviceUDID.isEmpty
@@ -338,8 +367,6 @@ struct SigningCredentialsCenterView: View {
         defer { isFetchingRemoteCertificate = false }
 
         do {
-            // APP 只向 Cloudflare Worker 提交 UDID。
-            // 证书平台 Token 仅保存在 Worker 的加密 Secret 中。
             guard let url = URL(string: "https://cert-api-proxy.hongchadaren.workers.dev/") else {
                 throw NSError(domain: "RemoteCertificate", code: 10, userInfo: [
                     NSLocalizedDescriptionKey: "代理服务器地址无效。"
@@ -348,7 +375,7 @@ struct SigningCredentialsCenterView: View {
 
             var request = URLRequest(url: url)
             request.httpMethod = "POST"
-            request.timeoutInterval = 45
+            request.timeoutInterval = 60
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue("application/json", forHTTPHeaderField: "Accept")
             request.httpBody = try JSONSerialization.data(withJSONObject: ["udid": udid])
@@ -359,7 +386,6 @@ struct SigningCredentialsCenterView: View {
                     NSLocalizedDescriptionKey: "无法读取代理服务器响应。"
                 ])
             }
-
             guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 throw NSError(domain: "RemoteCertificate", code: 12, userInfo: [
                     NSLocalizedDescriptionKey: "代理服务器返回的数据格式无效（HTTP \(http.statusCode)）。"
@@ -375,7 +401,6 @@ struct SigningCredentialsCenterView: View {
             func responseMessage(_ json: [String: Any]) -> String {
                 (json["msg"] as? String)
                     ?? (json["message"] as? String)
-                    ?? ((json["data"] as? [String: Any])?["error"] as? String)
                     ?? "远程获取失败（未提供错误信息）。"
             }
 
@@ -384,78 +409,123 @@ struct SigningCredentialsCenterView: View {
                     NSLocalizedDescriptionKey: responseMessage(result)
                 ])
             }
-
             guard businessCode(result) == 1 else {
                 throw NSError(domain: "RemoteCertificate", code: 13, userInfo: [
                     NSLocalizedDescriptionKey: responseMessage(result)
                 ])
             }
-
-            guard let payload = result["data"] as? [String: Any] else {
+            guard let payload = result["data"] as? [String: Any],
+                  let accounts = payload["accounts"] as? [[String: Any]] else {
                 throw NSError(domain: "RemoteCertificate", code: 14, userInfo: [
-                    NSLocalizedDescriptionKey: "接口报告成功，但没有返回证书数据。"
+                    NSLocalizedDescriptionKey: "代理响应缺少双账号检测结果，请先更新 Cloudflare Worker。"
                 ])
             }
 
-            if let state = payload["state"] as? Bool, !state {
-                throw NSError(domain: "RemoteCertificate", code: 15, userInfo: [
-                    NSLocalizedDescriptionKey: "该证书当前不可用，未导入本地证书库。"
-                ])
-            }
-            if let status = payload["status"] as? String, status != "normal" {
-                throw NSError(domain: "RemoteCertificate", code: 16, userInfo: [
-                    NSLocalizedDescriptionKey: "证书状态为 \(status)，暂不能导入。"
-                ])
-            }
+            var available: [RemoteCertificatePayload] = []
+            var accountErrors: [String] = []
 
-            func decodedData(_ key: String) -> Data? {
-                guard let value = payload[key] as? String,
-                      let data = Data(base64Encoded: value, options: [.ignoreUnknownCharacters]),
-                      !data.isEmpty else {
-                    return nil
+            for item in accounts {
+                let account = (item["account"] as? String) ?? "未知账号"
+                guard (item["available"] as? Bool) == true,
+                      let certificate = item["certificate"] as? [String: Any] else {
+                    if let message = item["message"] as? String, !message.isEmpty {
+                        accountErrors.append("\(account)：\(message)")
+                    }
+                    continue
                 }
-                return data
+
+                func decodedData(_ key: String) -> Data? {
+                    guard let value = certificate[key] as? String,
+                          let decoded = Data(base64Encoded: value, options: [.ignoreUnknownCharacters]),
+                          !decoded.isEmpty else { return nil }
+                    return decoded
+                }
+
+                guard let p12Data = decodedData("p12"),
+                      let profileData = decodedData("mobileprovision") else {
+                    accountErrors.append("\(account)：证书文件不完整")
+                    continue
+                }
+                if let state = certificate["state"] as? Bool, !state {
+                    accountErrors.append("\(account)：证书当前不可用")
+                    continue
+                }
+                if let status = certificate["status"] as? String, status != "normal" {
+                    accountErrors.append("\(account)：证书状态为 \(status)")
+                    continue
+                }
+
+                let name = ((certificate["name"] as? String)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines))
+                    .flatMap { $0.isEmpty ? nil : $0 } ?? "远程证书-\(account)"
+
+                available.append(RemoteCertificatePayload(
+                    id: account,
+                    account: account,
+                    name: name,
+                    p12Data: p12Data,
+                    profileData: profileData,
+                    password: (certificate["p12_password"] as? String) ?? "1",
+                    certificateID: certificate["id"] as? String
+                ))
             }
 
-            guard let p12Data = decodedData("p12"),
-                  let profileData = decodedData("mobileprovision") else {
-                throw NSError(domain: "RemoteCertificate", code: 17, userInfo: [
-                    NSLocalizedDescriptionKey: "接口未返回完整证书：缺少 P12 或描述文件。"
+            guard !available.isEmpty else {
+                let detail = accountErrors.isEmpty ? responseMessage(result) : accountErrors.joined(separator: "\n")
+                throw NSError(domain: "RemoteCertificate", code: 15, userInfo: [
+                    NSLocalizedDescriptionKey: "两个账号都没有可导入的完整证书。\n\(detail)"
                 ])
             }
 
-            let password = (payload["p12_password"] as? String) ?? "1"
-            let certificateName = ((payload["name"] as? String)?
-                .trimmingCharacters(in: .whitespacesAndNewlines))
-                .flatMap { $0.isEmpty ? nil : $0 } ?? "远程证书"
-            let p12FileName = certificateName.hasSuffix(".p12")
-                ? certificateName : "\(certificateName).p12"
-            let profileFileName = "\(certificateName).mobileprovision"
+            for item in available {
+                _ = try SigningParser.certificate(data: item.p12Data, password: item.password)
+                _ = try SigningParser.profile(data: item.profileData)
+            }
 
-            // 先解析两份文件，再导入，避免只导入其中一份。
-            _ = try SigningParser.certificate(data: p12Data, password: password)
-            _ = try SigningParser.profile(data: profileData)
-
-            _ = try store.importCertificate(
-                data: p12Data,
-                originalFileName: p12FileName,
-                password: password,
-                displayName: certificateName.replacingOccurrences(of: ".p12", with: "")
-            )
-            _ = try store.importProfile(
-                data: profileData,
-                originalFileName: profileFileName
-            )
-            store.refresh()
-
-            let certificateID = payload["id"] as? String
-            remoteCertificateMessage = certificateID.map {
-                "证书和描述文件已成功导入。\\n证书 ID：\($0)"
-            } ?? "证书和描述文件已成功导入。"
+            if available.count == 1 {
+                importRemoteCertificates(available)
+            } else {
+                pendingRemoteCertificates = available
+                showRemoteCertificateChoices = true
+            }
         } catch {
             remoteCertificateMessage = "远程获取失败：\(error.localizedDescription)"
+            showRemoteCertificateAlert = true
         }
-        showRemoteCertificateAlert = true
+    }
+
+    @MainActor
+    private func importRemoteCertificates(_ items: [RemoteCertificatePayload]) {
+        guard !items.isEmpty else { return }
+        do {
+            var importedNames: [String] = []
+            for item in items {
+                let baseName = item.name.replacingOccurrences(of: ".p12", with: "")
+                let p12FileName = baseName.hasSuffix(".p12") ? baseName : "\(baseName).p12"
+                let profileFileName = "\(baseName).mobileprovision"
+
+                _ = try store.importCertificate(
+                    data: item.p12Data,
+                    originalFileName: p12FileName,
+                    password: item.password,
+                    displayName: baseName
+                )
+                _ = try store.importProfile(
+                    data: item.profileData,
+                    originalFileName: profileFileName
+                )
+                importedNames.append(item.account)
+            }
+            store.refresh()
+            pendingRemoteCertificates = []
+            remoteCertificateMessage = items.count == 1
+                ? "\(importedNames[0])证书和描述文件已成功导入。"
+                : "已成功导入：\(importedNames.joined(separator: "、"))。"
+            showRemoteCertificateAlert = true
+        } catch {
+            remoteCertificateMessage = "证书导入失败：\(error.localizedDescription)"
+            showRemoteCertificateAlert = true
+        }
     }
 
     private func summaryTile(count: Int, title: String, icon: String, color: Color) -> some SwiftUI.View {
