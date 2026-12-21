@@ -115,7 +115,7 @@ struct AppPackageView: View {
             )
             .environment(themeManager)
         }
-
+    }
 
     private var packageDialogsView: some View {
         packageNavigationView
@@ -251,7 +251,6 @@ struct AppPackageView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("DecryptJobsChanged"))) { _ in
             Task { await refreshFiles() }
         }
-    }
     }
 
     private var packageList: some View {
