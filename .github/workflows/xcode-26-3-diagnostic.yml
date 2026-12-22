@@ -1,0 +1,51 @@
+name: Xcode 26.3 / iOS 26.2 Diagnostic
+
+on:
+  push:
+    branches:
+      - diagnostics/xcode-26.3-ios26.2
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xcode-26-3-diagnostic
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select and verify Xcode 26.3 / iOS 26.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          XCODE_APP=""
+          for candidate in /Applications/Xcode*.app; do
+            [[ -d "$candidate" ]] || continue
+            version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$candidate/Contents/Info.plist" 2>/dev/null || true)
+            if [[ "$version" == "26.3" ]]; then
+              XCODE_APP="$candidate"
+              break
+            fi
+          done
+          if [[ -z "$XCODE_APP" ]]; then
+            echo "::error::Xcode 26.3 is not installed on this runner image."
+            ls -ld /Applications/Xcode*.app || true
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcodebuild -showsdks | grep -q 'iOS 26.2' || {
+            echo "::error::iOS 26.2 SDK is not available in Xcode 26.3."
+            exit 1
+          }
+
+      - name: Compile
+        run: make
