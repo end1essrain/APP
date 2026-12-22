@@ -6,7 +6,7 @@ on:
 
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
@@ -98,6 +99,12 @@ jobs:
           done < <(git tag --list "${PREFIX}*")
 
           ARTIFACT_PREFIX="${VERSION}_"
+          # Do not silently reset the sequence if GitHub rejects the artifact query.
+          if ! ARTIFACT_NAMES=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .name'); then
+            echo "::error::Unable to read Actions artifacts; refusing to generate a potentially duplicate IPA number."
+            exit 1
+          fi
+
           while IFS= read -r artifact; do
             [[ "$artifact" == "${ARTIFACT_PREFIX}"*.ipa ]] || continue
             number="${artifact#"$ARTIFACT_PREFIX"}"
@@ -105,7 +112,7 @@ jobs:
             if [[ "$number" =~ ^[0-9]+$ ]] && (( number > MAX )); then
               MAX=$number
             fi
-          done < <(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.expired == false) | .name')
+          done <<< "$ARTIFACT_NAMES"
 
           NEXT=$((MAX + 1))
           IPA_FILE="${VERSION}_${NEXT}.ipa"
