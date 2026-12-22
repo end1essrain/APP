@@ -159,8 +159,8 @@ private struct FilesDirectoryView: View {
                 Menu {
                     Button("导入文件", systemImage: "square.and.arrow.down") { showImporter = true }
                     Divider()
+                    Button("新建文件", systemImage: "doc.badge.plus") { creation = .file }
                     Button("新建文件夹", systemImage: "folder.badge.plus") { creation = .folder }
-                    Button("新建空文件", systemImage: "doc.badge.plus") { creation = .file }
                 } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 18, weight: .semibold))
