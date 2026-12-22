@@ -1,6 +1,7 @@
 import ActivityKit
 import SwiftUI
 import WidgetKit
+import UIKit
 
 @available(iOSApplicationExtension 16.1, *)
 struct APPWidgetLiveActivity: Widget {
@@ -21,8 +22,8 @@ struct APPWidgetLiveActivity: Widget {
                     )
                 }
             }
-            .activityBackgroundTint(Color.black.opacity(0.82))
-            .activitySystemActionForegroundColor(.white)
+            .activityBackgroundTint(Color(uiColor: .systemBackground))
+            .activitySystemActionForegroundColor(Color(uiColor: .label))
         } dynamicIsland: { context in
             let state = context.state
             let kind = context.attributes.kind
