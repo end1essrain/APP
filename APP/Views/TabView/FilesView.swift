@@ -197,12 +197,11 @@ private struct FilesDirectoryView: View {
                 transferActionBar
             }
         }
-        .fileImporter(
-            isPresented: $showImporter,
-            allowedContentTypes: [.item],
-            allowsMultipleSelection: true
-        ) { result in
-            importFiles(result)
+        .sheet(isPresented: $showImporter) {
+            DocumentPicker(types: [.item], allowsMultipleSelection: true) { urls in
+                showImporter = false
+                importFiles(urls)
+            }
         }
         .sheet(item: $creation) { mode in
             FileCreateSheet(mode: mode) { name, text in
@@ -628,25 +627,20 @@ private struct FilesDirectoryView: View {
         return candidate
     }
 
-    private func importFiles(_ result: Result<[URL], Error>) {
-        switch result {
-        case .failure(let error):
-            message = "导入失败：\(error.localizedDescription)"
-        case .success(let urls):
-            var failures: [String] = []
-            for source in urls {
-                let accessed = source.startAccessingSecurityScopedResource()
-                defer { if accessed { source.stopAccessingSecurityScopedResource() } }
-                do {
-                    let destination = uniqueURL(for: source.lastPathComponent)
-                    try FileManager.default.copyItem(at: source, to: destination)
-                } catch {
-                    failures.append("\(source.lastPathComponent)：\(error.localizedDescription)")
-                }
+    private func importFiles(_ urls: [URL]) {
+        var failures: [String] = []
+        for source in urls {
+            let accessed = source.startAccessingSecurityScopedResource()
+            defer { if accessed { source.stopAccessingSecurityScopedResource() } }
+            do {
+                let destination = uniqueURL(for: source.lastPathComponent)
+                try FileManager.default.copyItem(at: source, to: destination)
+            } catch {
+                failures.append("\(source.lastPathComponent)：\(error.localizedDescription)")
             }
-            refresh()
-            if !failures.isEmpty { message = failures.joined(separator: "\n") }
         }
+        refresh()
+        if !failures.isEmpty { message = failures.joined(separator: "\n") }
     }
 
     private func createItem(name rawName: String, text: String, mode: FileCreation) {
