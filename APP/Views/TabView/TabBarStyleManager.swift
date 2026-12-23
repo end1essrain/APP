@@ -29,9 +29,9 @@ struct FloatingTabBarConfig: Equatable {
     var cornerRadius: CGFloat
 
     static let `default` = FloatingTabBarConfig(
-        horizontalPadding: 100,
-        bottomOffset: 17,
-        height: 48,
+        horizontalPadding: 38,
+        bottomOffset: 12,
+        height: 55,
         cornerRadius: AppCorner.r(32)
     )
 
