@@ -308,7 +308,7 @@
 "floating_tabbar_customize" = "Personalitza la barra flotant";
 "floating_tabbar_horizontal_padding" = "Marge horitzontal";
 "floating_tabbar_bottom_offset" = "Desplaçament inferior";
-"floating_tabbar_height" = "Alçada";
+"floating_tabbar_icon_size" = "Mida de la icona";
 "floating_tabbar_corner_radius" = "Radi de les cantonades";
 "expand" = "Desplega";
 "collapse" = "Replega";
