@@ -22,7 +22,7 @@ struct APPWidgetLiveActivity: Widget {
                     )
                 }
             }
-            .activityBackgroundTint(Color(uiColor: .systemGray5).opacity(0.78))
+            .activityBackgroundTint(Color(uiColor: .systemGray4).opacity(0.78))
             .activitySystemActionForegroundColor(Color(uiColor: .label))
         } dynamicIsland: { context in
             let state = context.state
