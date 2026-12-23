@@ -308,7 +308,7 @@
 "floating_tabbar_customize" = "Tilpas flydende bjælke";
 "floating_tabbar_horizontal_padding" = "Vandret margen";
 "floating_tabbar_bottom_offset" = "Nedre forskydning";
-"floating_tabbar_height" = "Højde";
+"floating_tabbar_icon_size" = "Ikonstørrelse";
 "floating_tabbar_corner_radius" = "Hjørneradius";
 "expand" = "Udvid";
 "collapse" = "Fold sammen";
