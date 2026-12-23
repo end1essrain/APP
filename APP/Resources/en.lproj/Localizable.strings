@@ -82,7 +82,7 @@
 "floating_tabbar_customize" = "Floating Bar Customize";
 "floating_tabbar_horizontal_padding" = "Horizontal Padding";
 "floating_tabbar_bottom_offset" = "Bottom Offset";
-"floating_tabbar_height" = "Height";
+"floating_tabbar_icon_size" = "Icon Size";
 "floating_tabbar_corner_radius" = "Corner Radius";
 "lang_chinese_simplified" = "Chinese, Simplified";
 "lang_english" = "English";
