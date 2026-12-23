@@ -236,11 +236,6 @@ struct TabbarView: View {
         .background {
             Rectangle()
                 .fill(.ultraThinMaterial)
-                .overlay(alignment: .top) {
-                    Rectangle()
-                        .fill(themeManager.textSecondary.opacity(0.12))
-                        .frame(height: 0.5)
-                }
                 .ignoresSafeArea(edges: .bottom)
         }
     }
