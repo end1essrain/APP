@@ -308,7 +308,7 @@
 "floating_tabbar_customize" = "Προσαρμογή αιωρούμενης γραμμής";
 "floating_tabbar_horizontal_padding" = "Οριζόντια περιθώρια";
 "floating_tabbar_bottom_offset" = "Κάτω μετατόπιση";
-"floating_tabbar_height" = "Ύψος";
+"floating_tabbar_icon_size" = "Μέγεθος εικονιδίου";
 "floating_tabbar_corner_radius" = "Ακτίνα γωνιών";
 "expand" = "Ανάπτυξη";
 "collapse" = "Σύμπτυξη";
