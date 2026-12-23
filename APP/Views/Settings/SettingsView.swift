@@ -1219,7 +1219,7 @@ extension SettingsView {
                 Divider().overlay(themeManager.borderSecondary)
 
                 sliderRow(
-                    title: "floating_tabbar_icon_size".localized,
+                    title: "floating_tabbar_height".localized,
                     value: Binding(
                         get: { tabBarStyleManager.floatingConfig.height },
                         set: { tabBarStyleManager.floatingConfig.height = $0 }
