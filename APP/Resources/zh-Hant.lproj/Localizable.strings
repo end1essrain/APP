@@ -81,7 +81,7 @@
 "floating_tabbar_customize" = "懸浮欄自定義";
 "floating_tabbar_horizontal_padding" = "左右距離";
 "floating_tabbar_bottom_offset" = "底部距離";
-"floating_tabbar_height" = "高度";
+"floating_tabbar_height" = "圖示大小";
 "floating_tabbar_corner_radius" = "圓角大小";
 "lang_chinese_simplified" = "簡體中文";
 "lang_english" = "英語";
