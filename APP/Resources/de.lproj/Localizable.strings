@@ -308,7 +308,7 @@
 "floating_tabbar_customize" = "Schwebende Leiste anpassen";
 "floating_tabbar_horizontal_padding" = "Horizontaler Abstand";
 "floating_tabbar_bottom_offset" = "Unterer Versatz";
-"floating_tabbar_height" = "Höhe";
+"floating_tabbar_icon_size" = "Symbolgröße";
 "floating_tabbar_corner_radius" = "Eckenradius";
 "expand" = "Ausklappen";
 "collapse" = "Einklappen";
