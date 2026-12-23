@@ -80,7 +80,7 @@
 "floating_tabbar_customize" = "フローティングバーカスタマイズ";
 "floating_tabbar_horizontal_padding" = "左右の余白";
 "floating_tabbar_bottom_offset" = "下部のオフセット";
-"floating_tabbar_height" = "高さ";
+"floating_tabbar_height" = "アイコンサイズ";
 "floating_tabbar_corner_radius" = "角丸";
 "collapse" = "折りたたむ";
 "expand" = "展開する";
