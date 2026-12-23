@@ -308,7 +308,7 @@
 "floating_tabbar_customize" = "Personnaliser la barre flottante";
 "floating_tabbar_horizontal_padding" = "Marge horizontale";
 "floating_tabbar_bottom_offset" = "Décalage inférieur";
-"floating_tabbar_height" = "Hauteur";
+"floating_tabbar_icon_size" = "Taille de l’icône";
 "floating_tabbar_corner_radius" = "Rayon des coins";
 "expand" = "Déplier";
 "collapse" = "Replier";
