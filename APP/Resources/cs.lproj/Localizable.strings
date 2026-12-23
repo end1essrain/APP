@@ -308,7 +308,7 @@
 "floating_tabbar_customize" = "Přizpůsobit plovoucí panel";
 "floating_tabbar_horizontal_padding" = "Vodorovný odsazení";
 "floating_tabbar_bottom_offset" = "Spodní posun";
-"floating_tabbar_height" = "Výška";
+"floating_tabbar_icon_size" = "Velikost ikony";
 "floating_tabbar_corner_radius" = "Poloměr zaoblení";
 "expand" = "Rozbalit";
 "collapse" = "Sbalit";
