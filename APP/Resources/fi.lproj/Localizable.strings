@@ -308,7 +308,7 @@
 "floating_tabbar_customize" = "Mukauta leijuvaa palkkia";
 "floating_tabbar_horizontal_padding" = "Vaakaväli";
 "floating_tabbar_bottom_offset" = "Alareunan siirros";
-"floating_tabbar_height" = "Korkeus";
+"floating_tabbar_icon_size" = "Kuvakkeen koko";
 "floating_tabbar_corner_radius" = "Kulman säde";
 "expand" = "Laajenna";
 "collapse" = "Tiivistä";
