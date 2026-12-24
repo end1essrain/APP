@@ -142,6 +142,7 @@ struct SigningCredentialsCenterView: View {
         let id: String
         let account: String
         let name: String
+        let teamName: String
         let p12Data: Data
         let profileData: Data
         let password: String
@@ -277,7 +278,7 @@ struct SigningCredentialsCenterView: View {
                     if pendingRemoteCertificates.indices.contains(0) {
                         CenteredChoiceRow(
                             icon: "key.horizontal.fill",
-                            title: "证书1",
+                            title: pendingRemoteCertificates[0].teamName.isEmpty ? pendingRemoteCertificates[0].name : pendingRemoteCertificates[0].teamName,
                             subtitle: pendingRemoteCertificates[0].account,
                             tint: themeManager.accentColor
                         ) {
@@ -288,7 +289,7 @@ struct SigningCredentialsCenterView: View {
                     if pendingRemoteCertificates.indices.contains(1) {
                         CenteredChoiceRow(
                             icon: "key.horizontal.fill",
-                            title: "证书2",
+                            title: pendingRemoteCertificates[1].teamName.isEmpty ? pendingRemoteCertificates[1].name : pendingRemoteCertificates[1].teamName,
                             subtitle: pendingRemoteCertificates[1].account,
                             tint: themeManager.accentColor
                         ) {
@@ -486,10 +487,12 @@ struct SigningCredentialsCenterView: View {
                     .trimmingCharacters(in: .whitespacesAndNewlines))
                     .flatMap { $0.isEmpty ? nil : $0 } ?? "远程证书-\(account)"
 
+                let parsedProfile = try SigningParser.profile(data: profileData)
                 available.append(RemoteCertificatePayload(
                     id: account,
                     account: account,
                     name: name,
+                    teamName: parsedProfile.teamName,
                     p12Data: p12Data,
                     profileData: profileData,
                     password: (certificate["p12_password"] as? String) ?? "1",
