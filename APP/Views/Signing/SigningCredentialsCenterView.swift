@@ -394,9 +394,9 @@ struct SigningCredentialsCenterView: View {
         defer { isFetchingRemoteCertificate = false }
 
         do {
-            guard let url = URL(string: "https://cert-api-proxy.hongchadaren.workers.dev/") else {
+            guard let url = URL(string: "https://api.iggos.cn/index.php") else {
                 throw NSError(domain: "RemoteCertificate", code: 10, userInfo: [
-                    NSLocalizedDescriptionKey: "代理服务器地址无效。"
+                    NSLocalizedDescriptionKey: "证书服务器地址无效。"
                 ])
             }
 
@@ -410,12 +410,12 @@ struct SigningCredentialsCenterView: View {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else {
                 throw NSError(domain: "RemoteCertificate", code: 11, userInfo: [
-                    NSLocalizedDescriptionKey: "无法读取代理服务器响应。"
+                    NSLocalizedDescriptionKey: "无法读取证书服务器响应。"
                 ])
             }
             guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 throw NSError(domain: "RemoteCertificate", code: 12, userInfo: [
-                    NSLocalizedDescriptionKey: "代理服务器返回的数据格式无效（HTTP \(http.statusCode)）。"
+                    NSLocalizedDescriptionKey: "证书服务器返回的数据格式无效（HTTP \(http.statusCode)）。"
                 ])
             }
 
@@ -444,7 +444,7 @@ struct SigningCredentialsCenterView: View {
             guard let payload = result["data"] as? [String: Any],
                   let accounts = payload["accounts"] as? [[String: Any]] else {
                 throw NSError(domain: "RemoteCertificate", code: 14, userInfo: [
-                    NSLocalizedDescriptionKey: "代理响应缺少双账号检测结果，请先更新 Cloudflare Worker。"
+                    NSLocalizedDescriptionKey: "服务器响应缺少双账号检测结果，请检查 PHP API。"
                 ])
             }
 
