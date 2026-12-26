@@ -309,7 +309,7 @@ struct SignView: SwiftUI.View {
     private var signingFormStack: some SwiftUI.View {
         VStack(alignment: .leading, spacing: 20) {
             SigningWizardStep(
-                title: "sign_choose_ipa".localized,
+                title: "应用",
                 status: selectedIPA == nil ? "sign_choose_ipa".localized : "download_completed".localized,
                 isReady: selectedIPA != nil
             ) {
@@ -334,12 +334,12 @@ struct SignView: SwiftUI.View {
                         } label: {
                             Text("sign_injection_add".localized)
                                 .font(.app(size: 11, weight: .semibold))
-                                .foregroundStyle(themeManager.accentForeground)
+                                .foregroundStyle(Color.blue)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 40)
                                 .background(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(accent.opacity(0.12))
+                                        .fill(Color.blue.opacity(0.12))
                                 )
                         }
                         .buttonStyle(ScaleButtonStyle())
@@ -594,37 +594,62 @@ struct SignView: SwiftUI.View {
                 .buttonStyle(.plain)
             }
 
-            SigningLabeledField(
-                title: "sign_display_name".localized,
-                text: $displayName,
-                mono: false,
-                colorScheme: colorScheme
-            )
-            SigningLabeledField(
-                title: "sign_bundle_id".localized,
-                text: $bundleID,
-                mono: true,
-                colorScheme: colorScheme
-            )
-            HStack(spacing: 8) {
-                Button {
-                    fillCertificateIDFromProfile()
-                } label: {
-                    Label("sign_fill_from_profile".localized, systemImage: "wand.and.stars")
-                        .font(.app(size: 10, weight: .semibold))
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(Color.black)
-                .disabled(profile == nil)
+            HStack(alignment: .bottom, spacing: 5) {
+                SigningLabeledField(
+                    title: "名称",
+                    text: $displayName,
+                    mono: false,
+                    colorScheme: colorScheme
+                )
+                .frame(width: 76)
 
-                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Bundle ID")
+                        .font(.app(size: 9.5, weight: .semibold))
+                        .foregroundStyle(themeManager.textSecondary)
+                    HStack(spacing: 4) {
+                        TextField("Bundle ID", text: $bundleID)
+                            .font(.system(size: 10, design: .monospaced))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 9)
+                            .frame(minWidth: 0)
+                            .background(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(themeManager.subtleFill(colorScheme == .dark ? 0.06 : 0.04))
+                            )
+
+                        Button {
+                            fillCertificateIDFromProfile()
+                        } label: {
+                            Text("从描述文件填入")
+                                .font(.app(size: 9, weight: .semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                                .foregroundStyle(Color.blue)
+                                .padding(.horizontal, 7)
+                                .frame(height: 36)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        .fill(Color.blue.opacity(0.12))
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(profile == nil)
+                        .opacity(profile == nil ? 0.45 : 1)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+
+                SigningLabeledField(
+                    title: "版本",
+                    text: $version,
+                    mono: true,
+                    colorScheme: colorScheme
+                )
+                .frame(width: 66)
             }
-            SigningLabeledField(
-                title: "sign_version".localized,
-                text: $version,
-                mono: true,
-                colorScheme: colorScheme
-            )
         }
         .padding(13)
         .liquidGlassSurface(cornerRadius: AppCorner.r(16), clear: true, live: true)
