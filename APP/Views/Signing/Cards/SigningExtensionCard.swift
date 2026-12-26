@@ -19,30 +19,28 @@ struct SigningExtensionCard: SwiftUI.View {
             accent: accent
         ) {
             if injections.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 9) {
-                        Image(systemName: "puzzlepiece.extension")
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(accent.opacity(0.85))
-                            .frame(width: 36, height: 36)
-                            .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(accent.opacity(0.10))
-                            )
-                        Text("sign_injection_empty".localized)
-                            .font(.app(size: 12, weight: .medium))
-                            .foregroundStyle(themeManager.textPrimary)
-                        Spacer(minLength: 0)
-                    }
-
+                HStack(spacing: 9) {
+                    Image(systemName: "puzzlepiece.extension")
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(accent.opacity(0.85))
+                        .frame(width: 36, height: 36)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(accent.opacity(0.10))
+                        )
+                    Text("sign_injection_empty".localized)
+                        .font(.app(size: 12, weight: .medium))
+                        .foregroundStyle(themeManager.textPrimary)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
                     Button(action: onAdd) {
                         Text("添加注入")
                             .font(.app(size: 11, weight: .semibold))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                             .foregroundStyle(Color.blue)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 38)
+                            .padding(.horizontal, 12)
+                            .frame(height: 34)
                             .background(
                                 RoundedRectangle(cornerRadius: 11, style: .continuous)
                                     .fill(Color.blue.opacity(0.12))
