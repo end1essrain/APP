@@ -594,61 +594,76 @@ struct SignView: SwiftUI.View {
                 .buttonStyle(.plain)
             }
 
-            HStack(alignment: .bottom, spacing: 5) {
-                SigningLabeledField(
-                    title: "名称",
-                    text: $displayName,
-                    mono: false,
-                    colorScheme: colorScheme
-                )
-                .frame(width: 76)
-
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("Bundle ID")
-                        .font(.app(size: 9.5, weight: .semibold))
+            VStack(spacing: 9) {
+                HStack(spacing: 8) {
+                    Text("名称")
+                        .font(.app(size: 10, weight: .semibold))
                         .foregroundStyle(themeManager.textSecondary)
-                    HStack(spacing: 4) {
-                        TextField("Bundle ID", text: $bundleID)
-                            .font(.system(size: 10, design: .monospaced))
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 9)
-                            .frame(minWidth: 0)
+                        .frame(width: 76, alignment: .leading)
+                    TextField("名称", text: $displayName)
+                        .font(.app(size: 11))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 9)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(themeManager.subtleFill(colorScheme == .dark ? 0.06 : 0.04))
+                        )
+                }
+
+                HStack(spacing: 6) {
+                    Text("Bundle ID")
+                        .font(.app(size: 10, weight: .semibold))
+                        .foregroundStyle(themeManager.textSecondary)
+                        .frame(width: 76, alignment: .leading)
+                    TextField("Bundle ID", text: $bundleID)
+                        .font(.system(size: 10, design: .monospaced))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 9)
+                        .frame(minWidth: 0)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(themeManager.subtleFill(colorScheme == .dark ? 0.06 : 0.04))
+                        )
+                    Button {
+                        fillCertificateIDFromProfile()
+                    } label: {
+                        Text("从描述文件填入")
+                            .font(.app(size: 9, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .foregroundStyle(Color.blue)
+                            .padding(.horizontal, 8)
+                            .frame(height: 36)
                             .background(
                                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                    .fill(themeManager.subtleFill(colorScheme == .dark ? 0.06 : 0.04))
+                                    .fill(Color.blue.opacity(0.12))
                             )
-
-                        Button {
-                            fillCertificateIDFromProfile()
-                        } label: {
-                            Text("从描述文件填入")
-                                .font(.app(size: 9, weight: .semibold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                                .foregroundStyle(Color.blue)
-                                .padding(.horizontal, 7)
-                                .frame(height: 36)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                        .fill(Color.blue.opacity(0.12))
-                                )
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(profile == nil)
-                        .opacity(profile == nil ? 0.45 : 1)
                     }
+                    .buttonStyle(.plain)
+                    .disabled(profile == nil)
+                    .opacity(profile == nil ? 0.45 : 1)
                 }
-                .frame(maxWidth: .infinity)
 
-                SigningLabeledField(
-                    title: "版本",
-                    text: $version,
-                    mono: true,
-                    colorScheme: colorScheme
-                )
-                .frame(width: 66)
+                HStack(spacing: 8) {
+                    Text("版本")
+                        .font(.app(size: 10, weight: .semibold))
+                        .foregroundStyle(themeManager.textSecondary)
+                        .frame(width: 76, alignment: .leading)
+                    TextField("版本", text: $version)
+                        .font(.system(size: 11, design: .monospaced))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 9)
+                        .background(
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(themeManager.subtleFill(colorScheme == .dark ? 0.06 : 0.04))
+                        )
+                }
             }
         }
         .padding(13)
