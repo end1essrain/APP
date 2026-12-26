@@ -19,13 +19,35 @@ struct SigningExtensionCard: SwiftUI.View {
             accent: accent
         ) {
             if injections.isEmpty {
-                SigningEmptyRow(
-                    icon: "puzzlepiece.extension",
-                    title: "sign_injection_empty".localized,
-                    actionTitle: "sign_injection_add".localized,
-                    accent: accent,
-                    action: onAdd
-                )
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 9) {
+                        Image(systemName: "puzzlepiece.extension")
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(accent.opacity(0.85))
+                            .frame(width: 36, height: 36)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(accent.opacity(0.10))
+                            )
+                        Text("sign_injection_empty".localized)
+                            .font(.app(size: 12, weight: .medium))
+                            .foregroundStyle(themeManager.textPrimary)
+                        Spacer(minLength: 0)
+                    }
+
+                    Button(action: onAdd) {
+                        Text("添加注入")
+                            .font(.app(size: 11, weight: .semibold))
+                            .foregroundStyle(Color.blue)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 38)
+                            .background(
+                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    .fill(Color.blue.opacity(0.12))
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
             } else {
                 VStack(spacing: 7) {
                     ForEach(injections) { injection in
