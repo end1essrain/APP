@@ -38,6 +38,8 @@ struct SigningExtensionCard: SwiftUI.View {
                     Button(action: onAdd) {
                         Text("添加注入")
                             .font(.app(size: 11, weight: .semibold))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                             .foregroundStyle(Color.blue)
                             .frame(maxWidth: .infinity)
                             .frame(height: 38)
