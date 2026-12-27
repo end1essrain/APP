@@ -5,8 +5,7 @@ import ImageIO
 enum SigningConfigGroup: String, CaseIterable, Identifiable {
     case credentials
     case entitlements
-    case customize
-    case advanced
+    case moreOptions
 
     var id: String { rawValue }
 
@@ -14,8 +13,7 @@ enum SigningConfigGroup: String, CaseIterable, Identifiable {
         switch self {
         case .credentials: return "sign_config_group_signing".localized
         case .entitlements: return "sign_config_group_entitlements".localized
-        case .customize: return "sign_customize_section".localized
-        case .advanced: return "sign_config_group_advanced".localized
+        case .moreOptions: return "更多选项"
         }
     }
 
@@ -23,8 +21,7 @@ enum SigningConfigGroup: String, CaseIterable, Identifiable {
         switch self {
         case .credentials: return "checkmark.seal"
         case .entitlements: return "checkmark.shield"
-        case .customize: return "wand.and.stars"
-        case .advanced: return "scissors"
+        case .moreOptions: return "slider.horizontal.3"
         }
     }
 }
@@ -68,7 +65,7 @@ struct SigningConfigCard: SwiftUI.View {
     let onFillCertificateID: () -> Void
     let onPickIconFromFiles: () -> Void
 
-    @State private var collapsedGroups: Set<SigningConfigGroup> = [.advanced, .entitlements, .customize]
+    @State private var collapsedGroups: Set<SigningConfigGroup> = [.moreOptions, .entitlements]
     @State private var photoItem: PhotosPickerItem?
     @State private var iconPreview: UIImage?
 
@@ -83,9 +80,7 @@ struct SigningConfigCard: SwiftUI.View {
                 groupDivider
                 group(.entitlements, count: entitlementsCount) { entitlementsContent }
                 groupDivider
-                group(.customize, count: customizeCount) { customizeContent }
-                groupDivider
-                group(.advanced, count: advancedCount) { advancedContent }
+                group(.moreOptions, count: customizeCount + advancedCount) { moreOptionsContent }
 
                 if !validationIssues.isEmpty {
                     issuesBlock
@@ -263,6 +258,16 @@ struct SigningConfigCard: SwiftUI.View {
             toggleRow("sign_customize_promotion".localized, isOn: $customization.proMotion)
             toggleRow("sign_customize_game_mode".localized, isOn: $customization.gameMode)
             toggleRow("sign_customize_ipad_fullscreen".localized, isOn: $customization.ipadFullScreen)
+        }
+    }
+
+    private var moreOptionsContent: some SwiftUI.View {
+        VStack(alignment: .leading, spacing: 10) {
+            customizeContent
+            Rectangle()
+                .fill(themeManager.subtleFill(0.06))
+                .frame(height: 0.5)
+            advancedContent
         }
     }
 
