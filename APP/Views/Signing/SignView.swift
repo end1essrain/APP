@@ -334,7 +334,7 @@ struct SignView: SwiftUI.View {
                             SoundEffects.play(.pop)
                             showInjectionMenu = true
                         } label: {
-                            Text("sign_injection_add".localized)
+                            Text("添加")
                                 .font(.app(size: 11, weight: .semibold))
                                 .foregroundStyle(Color.blue)
                                 .frame(maxWidth: .infinity)
