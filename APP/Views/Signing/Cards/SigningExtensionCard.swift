@@ -20,21 +20,13 @@ struct SigningExtensionCard: SwiftUI.View {
         ) {
             if injections.isEmpty {
                 HStack(spacing: 9) {
-                    Image(systemName: "puzzlepiece.extension")
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(accent.opacity(0.85))
-                        .frame(width: 36, height: 36)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(accent.opacity(0.10))
-                        )
                     Text("sign_injection_empty".localized)
                         .font(.app(size: 12, weight: .medium))
                         .foregroundStyle(themeManager.textPrimary)
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     Button(action: onAdd) {
-                        Text("添加注入")
+                        Text("添加")
                             .font(.app(size: 11, weight: .semibold))
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
