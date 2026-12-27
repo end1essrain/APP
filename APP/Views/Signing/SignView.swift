@@ -55,6 +55,8 @@ struct SignView: SwiftUI.View {
     @State private var showDylibImporter = false
     @State private var showFrameworkImporter = false
     @State private var showIconImporter = false
+    @State private var showIconSourceMenu = false
+    @State private var showIconPhotosPicker = false
     @State private var quickIconPhotoItem: PhotosPickerItem?
     @State private var showInjectionMenu = false
     @State private var showIdentityImportMenu = false
@@ -533,8 +535,13 @@ struct SignView: SwiftUI.View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 8) {
                 Image(systemName: "wand.and.stars")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color.black)
+                    .frame(width: 28, height: 28)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.black.opacity(0.07))
+                    )
                 Text("基础")
                     .font(.app(size: 14, weight: .bold))
                     .foregroundStyle(Color.black)
@@ -549,57 +556,49 @@ struct SignView: SwiftUI.View {
                 }
             }
 
-            HStack(spacing: 8) {
-                Button {
-                    showIconImporter = true
-                } label: {
-                    HStack(spacing: 10) {
-                        if let data = customization.iconData, let image = UIImage(data: data) {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFill()
-                                .frame(width: 38, height: 38)
-                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        } else {
-                            Image(systemName: "app.badge")
-                                .font(.system(size: 20, weight: .medium))
-                                .foregroundStyle(Color.black)
-                                .frame(width: 38, height: 38)
-                                .background(RoundedRectangle(cornerRadius: 9).fill(Color.black.opacity(0.06)))
-                        }
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("自定义图标")
-                                .font(.app(size: 12, weight: .semibold))
-                                .foregroundStyle(Color.black)
-                            Text(customization.iconData == nil ? "点击选择图标文件" : "已选择自定义图标")
-                                .font(.app(size: 10))
-                                .foregroundStyle(Color.secondary)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "folder")
-                            .font(.system(size: 14, weight: .semibold))
+            Button {
+                showIconSourceMenu = true
+            } label: {
+                HStack(spacing: 10) {
+                    if let data = customization.iconData, let image = UIImage(data: data) {
+                        Image(uiImage: image)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 38, height: 38)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    } else {
+                        Image(systemName: "app.badge")
+                            .font(.system(size: 20, weight: .medium))
                             .foregroundStyle(Color.black)
+                            .frame(width: 38, height: 38)
+                            .background(RoundedRectangle(cornerRadius: 9).fill(Color.black.opacity(0.06)))
                     }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-
-                PhotosPicker(selection: $quickIconPhotoItem, matching: .images) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("自定义图标")
+                            .font(.app(size: 12, weight: .semibold))
+                            .foregroundStyle(Color.black)
+                        Text(customization.iconData == nil ? "点击选择图标" : "已选择自定义图标")
+                            .font(.app(size: 10))
+                            .foregroundStyle(Color.secondary)
+                    }
+                    Spacer(minLength: 0)
                     Image(systemName: "photo")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.black)
                         .frame(width: 42, height: 42)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color.black.opacity(0.06)))
                 }
-                .buttonStyle(.plain)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .photosPicker(isPresented: $showIconPhotosPicker, selection: $quickIconPhotoItem, matching: .images)
 
             VStack(spacing: 9) {
-                HStack(spacing: 8) {
+                HStack(spacing: 4) {
                     Text("名称")
                         .font(.app(size: 10, weight: .semibold))
                         .foregroundStyle(themeManager.textSecondary)
-                        .frame(width: 76, alignment: .leading)
+                        .frame(width: 60, alignment: .leading)
                     TextField("名称", text: $displayName)
                         .font(.app(size: 11))
                         .textInputAutocapitalization(.never)
@@ -612,7 +611,7 @@ struct SignView: SwiftUI.View {
                         )
                 }
 
-                HStack(spacing: 6) {
+                HStack(spacing: 4) {
                     Text("Bundle ID")
                         .font(.app(size: 10, weight: .semibold))
                         .foregroundStyle(themeManager.textSecondary)
@@ -648,7 +647,7 @@ struct SignView: SwiftUI.View {
                     .opacity(profile == nil ? 0.45 : 1)
                 }
 
-                HStack(spacing: 8) {
+                HStack(spacing: 4) {
                     Text("版本")
                         .font(.app(size: 10, weight: .semibold))
                         .foregroundStyle(themeManager.textSecondary)
@@ -1079,6 +1078,37 @@ struct SignView: SwiftUI.View {
                     }
                 }
                 .zIndex(20)
+            }
+            if showIconSourceMenu {
+                CenteredChoicePopup(
+                    title: "自定义图标",
+                    subtitle: "请选择图标来源",
+                    onDismiss: { showIconSourceMenu = false }
+                ) {
+                    CenteredChoiceRow(
+                        icon: "folder",
+                        title: "从文件选择",
+                        subtitle: "从文件 App 导入图片",
+                        tint: accent
+                    ) {
+                        showIconSourceMenu = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                            showIconImporter = true
+                        }
+                    }
+                    CenteredChoiceRow(
+                        icon: "photo",
+                        title: "从相册选择",
+                        subtitle: "从系统照片图库选择图片",
+                        tint: accent
+                    ) {
+                        showIconSourceMenu = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                            showIconPhotosPicker = true
+                        }
+                    }
+                }
+                .zIndex(21)
             }
             if showIdentityImportMenu {
                 CenteredChoicePopup(
